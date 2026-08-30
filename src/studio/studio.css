@@ -114,6 +114,8 @@ body,
   right: 304px;
   z-index: 10;
   width: 220px;
+  max-height: calc(100% - 24px);
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -155,6 +157,30 @@ body,
 .screen-source-panel button[aria-pressed="true"] {
   border-color: #8b8e92;
   background: #2a2d35;
+}
+
+.screen-source-panel button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.screen-source-panel__row input[type="range"] {
+  flex: 1;
+  min-width: 72px;
+}
+
+.screen-source-panel__hint,
+.screen-source-panel__error {
+  margin: 0;
+  font-size: 11px;
+}
+
+.screen-source-panel__hint {
+  color: #9aa1ad;
+}
+
+.screen-source-panel__error {
+  color: #f0a0a0;
 }
 
 .record-bar {

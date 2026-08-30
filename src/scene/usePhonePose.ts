@@ -1,9 +1,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Object3D } from "three";
-import { applyCalib } from "../pose/calibrate";
 import { stepSlerp } from "../pose/smoother";
-import { drivingSliders, smootherCfg, worldQuat, type PhonePoseStore } from "./phonePoseStore";
+import { drivingSliders, poseTarget, smootherCfg, type PhonePoseStore } from "./phonePoseStore";
 
 export type { PhonePoseFlags, PhonePoseStore } from "./phonePoseStore";
 export {
@@ -14,6 +13,8 @@ export {
   drivingSliders,
   ingestPose,
   noteSliderSample,
+  poseTarget,
+  setAvDelayMs,
   smootherCfg,
   worldQuat,
 } from "./phonePoseStore";
@@ -21,7 +22,7 @@ export {
 export function usePhonePose(target: Object3D, store: PhonePoseStore): void {
   const frame = useRef(0);
   useFrame((_, dtSec) => {
-    const qTarget = applyCalib(worldQuat(store), store.calib, store.mode);
+    const qTarget = poseTarget(store, performance.now());
     // Read the last receive interval; do not recompute age here or a jump's gap is wiped.
     const gapMs = drivingSliders(store) ? store.sliderGapMs : store.receiveGapMs;
     const dt = Number.isFinite(dtSec) && dtSec > 0 ? dtSec : 0;

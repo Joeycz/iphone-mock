@@ -161,3 +161,13 @@ export function writeContentAspect(mesh: THREE.Mesh, width: number, height: numb
   const mat = mesh.material as THREE.ShaderMaterial;
   mat.uniforms.uContentAspect.value = width / height;
 }
+
+export type UvRect = [number, number, number, number];
+export const DEFAULT_UV_RECT: UvRect = [0, 0, 1, 1];
+
+/** Window crop in UV. Four floats [u0,v0,u1,v1], not a quaternion. */
+export function setUvRect(mesh: THREE.Mesh, rect: UvRect) {
+  const mat = mesh.material as THREE.ShaderMaterial;
+  const v = mat.uniforms.uUvRect.value as THREE.Vector4;
+  v.set(rect[0], rect[1], rect[2], rect[3]);
+}

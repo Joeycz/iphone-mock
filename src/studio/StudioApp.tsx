@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { nanoid } from "nanoid";
 import { connectStudioSocket, type StudioConnection } from "../net/studioSocket";
 import type { RelativeMode } from "../pose/calibrate";
+import { DEFAULT_AV_DELAY_MS } from "../pose/delayBuffer";
 import { createPhonePoseStore, ingestPose } from "../scene/phonePoseStore";
 import { StudioCanvas } from "./StudioCanvas";
 import { PairingPanel } from "./hud/PairingPanel";
@@ -38,9 +39,19 @@ type PoseHud = {
   gamma: number | null;
   orient: number | null;
   poseHz: number;
+  avDelayMs: number;
+  liveCapture: boolean;
 };
 
-const EMPTY_HUD: PoseHud = { alpha: null, beta: null, gamma: null, orient: null, poseHz: 0 };
+const EMPTY_HUD: PoseHud = {
+  alpha: null,
+  beta: null,
+  gamma: null,
+  orient: null,
+  poseHz: 0,
+  avDelayMs: DEFAULT_AV_DELAY_MS,
+  liveCapture: false,
+};
 
 export function StudioApp() {
   const [roomId] = useState(readStudioRoomId);
@@ -164,10 +175,12 @@ export function StudioApp() {
         gamma: p.has ? p.gamma : null,
         orient: p.has ? p.orient : null,
         poseHz: p.times.length,
+        avDelayMs: poseStore.avDelayMs,
+        liveCapture: poseStore.liveCapture,
       });
     }, 250);
     return () => window.clearInterval(id);
-  }, []);
+  }, [poseStore]);
 
   return (
     <main style={{ fontFamily: "sans-serif", padding: 16, position: "relative", minHeight: "100vh" }}>
@@ -192,6 +205,8 @@ export function StudioApp() {
         orient={hud.orient}
         poseHz={hud.poseHz}
         status={status}
+        avDelayMs={hud.avDelayMs}
+        liveCapture={hud.liveCapture}
       />
       </div>
     </main>

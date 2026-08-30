@@ -1,4 +1,10 @@
-import { makeCalib, type Calib, type RelativeMode } from "../pose/calibrate";
+import { applyCalib, makeCalib, type Calib, type RelativeMode } from "../pose/calibrate";
+import {
+  clampAvDelayMs,
+  createDelayBuffer,
+  DEFAULT_AV_DELAY_MS,
+  type DelayBuffer,
+} from "../pose/delayBuffer";
 import { deviceToThreeQuat } from "../pose/deviceToQuat";
 import { clone, Q_IDENTITY } from "../pose/quat";
 import { DEFAULT_SMOOTHER, type Smoother } from "../pose/smoother";
@@ -30,6 +36,9 @@ export type PhonePoseStore = {
   showGizmo: boolean;
   debugLog: boolean;
   qDisplay: QuatXYZW;
+  delayBuffer: DelayBuffer;
+  avDelayMs: number;
+  liveCapture: boolean;
 };
 
 export type PhonePoseFlags = {
@@ -61,6 +70,9 @@ export function createPhonePoseStore(flags: PhonePoseFlags = {}): PhonePoseStore
     showGizmo: flags.debug === true,
     debugLog: flags.debug === true,
     qDisplay: { ...Q_IDENTITY },
+    delayBuffer: createDelayBuffer(),
+    avDelayMs: DEFAULT_AV_DELAY_MS,
+    liveCapture: false,
   };
 }
 
@@ -68,19 +80,23 @@ export function drivingSliders(store: PhonePoseStore): boolean {
   return store.useSliders || !store.hasLive;
 }
 
-export function worldQuat(store: PhonePoseStore): QuatXYZW {
-  if (drivingSliders(store)) {
-    const gamma = store.invertGamma ? -store.sliderGamma : store.sliderGamma;
-    return deviceToThreeQuat(store.sliderAlpha, store.sliderBeta, gamma);
-  }
+function liveWorldQuat(store: PhonePoseStore): QuatXYZW {
   if (store.invertGamma) {
     return deviceToThreeQuat(store.liveAlpha, store.liveBeta, -store.liveGamma);
   }
   return clone(store.liveQ);
 }
 
+export function worldQuat(store: PhonePoseStore): QuatXYZW {
+  if (drivingSliders(store)) {
+    const gamma = store.invertGamma ? -store.sliderGamma : store.sliderGamma;
+    return deviceToThreeQuat(store.sliderAlpha, store.sliderBeta, gamma);
+  }
+  return liveWorldQuat(store);
+}
+
 export function ingestPose(store: PhonePoseStore, msg: PoseMessage, now = performance.now()): void {
-  // Studio receive clock only — phone msg.t must not become gapMs.
+  // Studio receive clock only — phone msg.t must not become gapMs or delay-buffer keys.
   store.receiveGapMs = store.lastReceivedAt === 0 ? 0 : now - store.lastReceivedAt;
   store.lastReceivedAt = now;
   store.liveQ = { x: msg.q.x, y: msg.q.y, z: msg.q.z, w: msg.q.w };
@@ -89,6 +105,18 @@ export function ingestPose(store: PhonePoseStore, msg: PoseMessage, now = perfor
   store.liveGamma = msg.gamma;
   store.liveOrient = msg.orient;
   store.hasLive = true;
+  store.delayBuffer.push(now, applyCalib(liveWorldQuat(store), store.calib, store.mode));
+}
+
+/** Preview (no capture) uses the live target. Capture samples receive-time delay. */
+export function poseTarget(store: PhonePoseStore, now = performance.now()): QuatXYZW {
+  const qTarget = applyCalib(worldQuat(store), store.calib, store.mode);
+  if (!store.liveCapture) return qTarget;
+  return store.delayBuffer.sample(now - store.avDelayMs) ?? qTarget;
+}
+
+export function setAvDelayMs(store: PhonePoseStore, ms: number): void {
+  store.avDelayMs = clampAvDelayMs(ms);
 }
 
 export function noteSliderSample(store: PhonePoseStore, now = performance.now()): void {

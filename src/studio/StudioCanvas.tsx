@@ -2,15 +2,17 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import { PhoneRig } from "../scene/PhoneRig";
-import type { PhonePoseStore } from "../scene/phonePoseStore";
+import { setAvDelayMs, type PhonePoseStore } from "../scene/phonePoseStore";
 import { StudioLights } from "../scene/lights";
-import { setScreenCover } from "../scene/ScreenMaterial";
+import { DEFAULT_UV_RECT, setScreenCover, setUvRect, type UvRect } from "../scene/ScreenMaterial";
 import { CanvasDriver } from "../screen/CanvasDriver";
+import { CaptureDriver } from "../screen/CaptureDriver";
 import { ColorDriver } from "../screen/ColorDriver";
 import { createDemoUi } from "../screen/demoUi";
 import { ImageDriver } from "../screen/ImageDriver";
 import type { ScreenDriver } from "../screen/types";
 import { VideoDriver } from "../screen/VideoDriver";
+import { DEFAULT_AV_DELAY_MS } from "../pose/delayBuffer";
 import { StudioCamera } from "./camera/StudioCamera";
 import { CAMERA_PRESETS, type CameraPresetName } from "./camera/presets";
 import { RecordBar, RecordGlBridge } from "./hud/RecordBar";
@@ -70,10 +72,19 @@ export function StudioCanvas({ poseStore }: { poseStore: PhonePoseStore }) {
   const [cover, setCover] = useState(true);
   const [source, setSource] = useState("demo canvas");
   const [gl, setGl] = useState<THREE.WebGLRenderer | null>(null);
+  const [capturing, setCapturing] = useState(false);
+  const [captureBusy, setCaptureBusy] = useState(false);
+  const [captureError, setCaptureError] = useState<string | null>(null);
+  const [avDelayMs, setAvDelayMsUi] = useState(DEFAULT_AV_DELAY_MS);
+  const [uvRect, setUvRectUi] = useState<UvRect>(DEFAULT_UV_RECT);
   const screenRef = useRef<THREE.Mesh | null>(null);
   const driverRef = useRef<ScreenDriver | null>(null);
   const coverRef = useRef(cover);
   coverRef.current = cover;
+  const uvRectRef = useRef(uvRect);
+  uvRectRef.current = uvRect;
+  const poseStoreRef = useRef(poseStore);
+  poseStoreRef.current = poseStore;
 
   const onDrawingBuffer = useCallback((width: number, height: number) => {
     setBuffer((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
@@ -83,13 +94,18 @@ export function StudioCanvas({ poseStore }: { poseStore: PhonePoseStore }) {
     setGl(renderer);
   }, []);
 
+  const applyScreenSettings = (mesh: THREE.Mesh) => {
+    setScreenCover(mesh, coverRef.current);
+    setUvRect(mesh, uvRectRef.current);
+  };
+
   const onScreenMesh = useCallback((mesh: THREE.Mesh) => {
     screenRef.current = mesh;
     if (!driverRef.current) {
       driverRef.current = new CanvasDriver(createDemoUi());
     }
     driverRef.current.attach(mesh);
-    setScreenCover(mesh, coverRef.current);
+    applyScreenSettings(mesh);
   }, []);
 
   const replaceDriver = useCallback((driver: ScreenDriver, label: string) => {
@@ -99,11 +115,33 @@ export function StudioCanvas({ poseStore }: { poseStore: PhonePoseStore }) {
     driverRef.current = driver;
     if (mesh) {
       driver.attach(mesh);
-      setScreenCover(mesh, coverRef.current);
+      applyScreenSettings(mesh);
     }
     prev?.dispose();
+    const live = driver instanceof CaptureDriver;
+    poseStoreRef.current.liveCapture = live;
+    setCapturing(live);
     setSource(label);
   }, []);
+
+  const startCapture = useCallback(async () => {
+    if (captureBusy || driverRef.current instanceof CaptureDriver) return;
+    setCaptureBusy(true);
+    setCaptureError(null);
+    try {
+      const driver = await CaptureDriver.start(() => {
+        if (!(driverRef.current instanceof CaptureDriver)) return;
+        replaceDriver(new CanvasDriver(createDemoUi()), "demo canvas");
+      });
+      replaceDriver(driver, "live capture");
+    } catch (err) {
+      poseStoreRef.current.liveCapture = false;
+      setCapturing(false);
+      setCaptureError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCaptureBusy(false);
+    }
+  }, [captureBusy, replaceDriver]);
 
   useEffect(() => {
     const mesh = screenRef.current;
@@ -174,11 +212,33 @@ export function StudioCanvas({ poseStore }: { poseStore: PhonePoseStore }) {
       <ScreenSourcePanel
         cover={cover}
         source={source}
+        capturing={capturing}
+        captureBusy={captureBusy}
+        captureError={captureError}
+        avDelayMs={avDelayMs}
+        uvRect={uvRect}
         onCoverChange={setCover}
         onImageFile={(file) => replaceDriver(new ImageDriver(file), file.name)}
         onVideoFile={(file) => replaceDriver(new VideoDriver(file), file.name)}
         onDemoCanvas={() => replaceDriver(new CanvasDriver(createDemoUi()), "demo canvas")}
         onRedTest={() => replaceDriver(new ColorDriver("#ff0000"), "red test")}
+        onToggleCapture={() => {
+          if (driverRef.current instanceof CaptureDriver) {
+            replaceDriver(new CanvasDriver(createDemoUi()), "demo canvas");
+          } else {
+            void startCapture();
+          }
+        }}
+        onAvDelayMs={(ms) => {
+          setAvDelayMs(poseStore, ms);
+          setAvDelayMsUi(poseStore.avDelayMs);
+        }}
+        onUvRect={(rect) => {
+          setUvRectUi(rect);
+          uvRectRef.current = rect;
+          const mesh = screenRef.current;
+          if (mesh) setUvRect(mesh, rect);
+        }}
       />
       <div className="preset-bar">
         {CAMERA_PRESETS.map((p) => (

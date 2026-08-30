@@ -5,12 +5,14 @@ import * as THREE from "three";
 import {
   applyScreenTexture,
   bindScreenPlaceholder,
+  DEFAULT_UV_RECT,
   makeScreenMaterial,
   SCREEN_FRAG,
   screenContentScale,
   screenMappedUv,
   SCREEN_UNIFORMS,
   setScreenCover,
+  setUvRect,
 } from "../src/scene/ScreenMaterial";
 import { PHONE_61, ProceduralPhone } from "../src/scene/ProceduralPhone";
 
@@ -89,6 +91,10 @@ describe("ScreenMaterial", () => {
     expect(mat.uniforms.uScreenSizeMm.value.x).toBeCloseTo(SCREEN_UNIFORMS.uScreenSizeMm.value.x);
     expect(mat.uniforms.uScreenSizeMm.value.y).toBeCloseTo(SCREEN_UNIFORMS.uScreenSizeMm.value.y);
     expect(mat.uniforms.uDecodeVideo.value).toBe(0);
+    expect(mat.uniforms.uUvRect.value).toBeInstanceOf(THREE.Vector4);
+    expect(mat.uniforms.uUvRect.value).not.toBeInstanceOf(THREE.Quaternion);
+    expect(mat.uniforms.uUvRect.value.toArray()).toEqual([0, 0, 1, 1]);
+    expect(DEFAULT_UV_RECT).toEqual([0, 0, 1, 1]);
   });
 
   it("applyScreenTexture locks color space, filtering, flipY, and width/height aspect", () => {
@@ -129,6 +135,10 @@ describe("ScreenMaterial", () => {
     expect(mat.uniforms.uDecodeVideo.value).toBe(0);
     expect(mat.uniforms.uContentAspect.value).toBeCloseTo(62.3 / 134.9, 10);
     placeholder.dispose();
+
+    setUvRect(mesh, [0.1, 0.2, 0.8, 0.9]);
+    expect(mat.uniforms.uUvRect.value).toBeInstanceOf(THREE.Vector4);
+    expect(mat.uniforms.uUvRect.value.toArray()).toEqual([0.1, 0.2, 0.8, 0.9]);
   });
 });
 
@@ -156,17 +166,44 @@ describe("screen sources", () => {
     }
   });
 
-  it("does not use RawShaderMaterial, Basic+onBeforeCompile, or capture APIs", () => {
+  it("does not use RawShaderMaterial or Basic+onBeforeCompile; getDisplayMedia stays in CaptureDriver", () => {
     const files = walkFiles(join(process.cwd(), "src"));
     for (const file of files) {
       const src = readFileSync(file, "utf8");
       expect(src, file).not.toMatch(/RawShaderMaterial/);
       expect(src, file).not.toMatch(/onBeforeCompile/);
-      expect(src, file).not.toMatch(/getDisplayMedia/);
+      const isCapture = file.replaceAll("\\", "/").endsWith("/CaptureDriver.ts");
+      if (isCapture) expect(src, file).toMatch(/getDisplayMedia/);
+      else expect(src, file).not.toMatch(/getDisplayMedia/);
     }
     const materialSrc = readFileSync(join(process.cwd(), "src/scene/ScreenMaterial.ts"), "utf8");
     expect(materialSrc).toMatch(/new THREE\.ShaderMaterial/);
     expect(materialSrc).toMatch(/flipY = true/);
+  });
+
+  it("CaptureDriver uses getDisplayMedia 30fps, VideoTexture, and stops tracks on dispose", () => {
+    const src = readFileSync(join(process.cwd(), "src/screen/CaptureDriver.ts"), "utf8");
+    expect(src).toMatch(/getDisplayMedia\(\{[\s\S]*video:\s*\{\s*frameRate:\s*30\s*\}[\s\S]*audio:\s*false/);
+    expect(src).toMatch(/applyScreenTexture/);
+    expect(src).toMatch(/VideoTexture/);
+    expect(src).toMatch(/getTracks\(\)/);
+    expect(src).toMatch(/\.stop\(\)/);
+    expect(src).not.toMatch(/Home Indicator/i);
+    expect(src).not.toMatch(/safe-?area/i);
+  });
+
+  it("uvRect crop is four floats, not a quaternion", () => {
+    const panel = readFileSync(join(process.cwd(), "src/studio/hud/ScreenSourcePanel.tsx"), "utf8");
+    expect(panel).toMatch(/u0/);
+    expect(panel).toMatch(/v0/);
+    expect(panel).toMatch(/u1/);
+    expect(panel).toMatch(/v1/);
+    expect(panel).not.toMatch(/Quaternion/);
+    expect(panel).toMatch(/Start capture/);
+    expect(panel).toMatch(/avDelayMs/);
+    const materialSrc = readFileSync(join(process.cwd(), "src/scene/ScreenMaterial.ts"), "utf8");
+    expect(materialSrc).toMatch(/uUvRect/);
+    expect(materialSrc).toMatch(/type UvRect = \[number, number, number, number\]/);
   });
 
   it("keeps demo UI free of iOS chrome overlays", () => {

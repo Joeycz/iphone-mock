@@ -43,6 +43,8 @@ export type StatsHudProps = {
   orient: number | null;
   poseHz: number;
   status: string;
+  avDelayMs: number;
+  liveCapture: boolean;
 };
 
 function fmt(n: number | null): string {
@@ -58,6 +60,8 @@ export function StatsHud({
   orient,
   poseHz,
   status,
+  avDelayMs,
+  liveCapture,
 }: StatsHudProps) {
   const hzWarn = phoneConnected && poseHz < 15;
   return (
@@ -80,6 +84,9 @@ export function StatsHud({
         α {fmt(alpha)}　β {fmt(beta)}　γ {fmt(gamma)}　orient {fmt(orient)}
       </div>
       <div style={{ color: hzWarn ? "#e6b422" : undefined }}>poseHz {poseHz.toFixed(0)}</div>
+      <div>
+        avDelayMs {Math.round(avDelayMs)} · liveCapture {String(liveCapture)}
+      </div>
     </aside>
   );
 }
