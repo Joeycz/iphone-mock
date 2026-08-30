@@ -50,14 +50,19 @@ export function StudioApp() {
     }
   }, [roomId]);
 
+  const reconnectRef = useRef<() => void>(() => {});
+
   useEffect(() => {
     let cancelled = false;
     let gen = 0;
     let timer: number | undefined;
     let conn: ReturnType<typeof connectStudioSocket> | null = null;
+    let liveStatus = "disconnected";
+    let allowIdleRetry = true;
 
-    const connect = () => {
+    const connect = (force: boolean) => {
       if (cancelled) return;
+      if (liveStatus === "hello_ok") return;
       gen += 1;
       const my = gen;
       if (timer !== undefined) {
@@ -70,13 +75,17 @@ export function StudioApp() {
         {
           onHelloOk: (msg) => {
             if (cancelled || my !== gen) return;
+            allowIdleRetry = true;
+            liveStatus = "hello_ok";
             setStatus("hello_ok");
             setStudioConnected(msg.studioConnected);
             setPhoneConnected(msg.phoneConnected);
           },
           onHelloReject: (msg) => {
             if (cancelled || my !== gen) return;
-            setStatus(`reject:${msg.reason}`);
+            allowIdleRetry = false;
+            liveStatus = msg.reason === "role_taken" ? "replaced" : `reject:${msg.reason}`;
+            setStatus(liveStatus);
             setStudioConnected(false);
           },
           onRoom: (msg) => {
@@ -97,21 +106,24 @@ export function StudioApp() {
           },
           onClose: () => {
             if (cancelled || my !== gen) return;
-            setStatus((s) => {
-              if (s === "hello_ok" || s === "replaced") return "replaced";
-              if (s.startsWith("reject:")) return s;
-              return "disconnected";
-            });
+            if (liveStatus === "hello_ok" || liveStatus === "replaced") liveStatus = "replaced";
+            else if (!liveStatus.startsWith("reject:")) liveStatus = "disconnected";
+            setStatus(liveStatus);
             setStudioConnected(false);
             setPhoneConnected(false);
-            timer = window.setTimeout(connect, 500);
+            if (allowIdleRetry) timer = window.setTimeout(() => connect(false), 500);
           },
         },
-        true,
+        force,
       );
     };
 
-    connect();
+    reconnectRef.current = () => {
+      allowIdleRetry = true;
+      liveStatus = liveStatus === "hello_ok" ? "disconnected" : liveStatus;
+      connect(true);
+    };
+    connect(true);
     return () => {
       cancelled = true;
       if (timer !== undefined) window.clearTimeout(timer);
@@ -139,6 +151,13 @@ export function StudioApp() {
     <main style={{ fontFamily: "sans-serif", padding: 16 }}>
       <h1>iphone-mock studio</h1>
       <PairingPanel roomId={roomId} />
+      {status !== "hello_ok" ? (
+        <p>
+          <button type="button" onClick={() => reconnectRef.current()}>
+            重新连接
+          </button>
+        </p>
+      ) : null}
       <StatsHud
         studioConnected={studioConnected}
         phoneConnected={phoneConnected}

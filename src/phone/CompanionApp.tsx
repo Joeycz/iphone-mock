@@ -129,9 +129,13 @@ export function CompanionApp() {
     let cancelled = false;
     let gen = 0;
     let timer: number | undefined;
+    let liveStatus = "disconnected";
+    let allowIdleRetry = true;
 
-    const connect = () => {
+    const connect = (force: boolean) => {
       if (cancelled) return;
+      // Don't tear down a live pose stream (Control Center / app-switcher peek).
+      if (liveStatus === "hello_ok") return;
       gen += 1;
       const my = gen;
       if (timer !== undefined) {
@@ -144,13 +148,17 @@ export function CompanionApp() {
         {
           onHelloOk: (msg) => {
             if (cancelled || my !== gen) return;
+            allowIdleRetry = true;
+            liveStatus = "hello_ok";
             setStatus("hello_ok");
             setStudioConnected(msg.studioConnected);
             setPhoneConnected(msg.phoneConnected);
           },
           onHelloReject: (msg) => {
             if (cancelled || my !== gen) return;
-            setStatus(`reject:${msg.reason}`);
+            allowIdleRetry = false;
+            liveStatus = msg.reason === "role_taken" ? "replaced" : `reject:${msg.reason}`;
+            setStatus(liveStatus);
             setPhoneConnected(false);
           },
           onRoom: (msg) => {
@@ -166,25 +174,30 @@ export function CompanionApp() {
           },
           onClose: () => {
             if (cancelled || my !== gen) return;
-            setStatus((s) => {
-              if (s === "hello_ok" || s === "replaced") return "replaced";
-              if (s.startsWith("reject:")) return s;
-              return "disconnected";
-            });
+            if (liveStatus === "hello_ok" || liveStatus === "replaced") liveStatus = "replaced";
+            else if (!liveStatus.startsWith("reject:")) liveStatus = "disconnected";
+            setStatus(liveStatus);
             setStudioConnected(false);
             setPhoneConnected(false);
-            timer = window.setTimeout(connect, 500);
+            // Idle retry without force: a live occupant answers role_taken instead of a kick fight.
+            if (allowIdleRetry) timer = window.setTimeout(() => connect(false), 500);
           },
         },
-        true, // always force=1: refresh / StrictMode / background drop must reclaim the slot
+        force,
       );
     };
 
-    reconnectRef.current = connect;
-    connect();
+    reconnectRef.current = () => {
+      allowIdleRetry = true;
+      liveStatus = liveStatus === "hello_ok" ? "disconnected" : liveStatus;
+      connect(true);
+    };
+    connect(true);
 
     const onVis = () => {
-      if (document.visibilityState === "visible") connect();
+      if (document.visibilityState !== "visible") return;
+      if (liveStatus === "hello_ok") return;
+      connect(false);
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
