@@ -363,4 +363,44 @@ describe("websocket rooms", () => {
       await srv.close();
     }
   });
+
+  it("forwards non-/ws upgrades to the previous listener", async () => {
+    const httpServer = http.createServer();
+    const forwarded: string[] = [];
+    httpServer.on("upgrade", (req, socket) => {
+      forwarded.push(req.url?.split("?")[0] ?? "");
+      socket.write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+    });
+    const wss = makeWss();
+    attachUpgrade(httpServer, wss);
+    await new Promise<void>((resolve) => {
+      httpServer.listen(0, "127.0.0.1", resolve);
+    });
+    const addr = httpServer.address();
+    if (!addr || typeof addr === "string") throw new Error("expected TCP address");
+    const origin = `http://127.0.0.1:${addr.port}`;
+    try {
+      await expect(openClient(`ws://127.0.0.1:${addr.port}/vite-hmr`, origin)).rejects.toBeTruthy();
+      expect(forwarded).toEqual(["/vite-hmr"]);
+
+      forwarded.length = 0;
+      const ws = await openClient(`ws://127.0.0.1:${addr.port}/ws?role=studio&room=roomA`, origin);
+      expect(forwarded).toEqual([]);
+      sendHello(ws, "studio", "roomA");
+      expect((await onceJson(ws)).type).toBe("hello_ok");
+    } finally {
+      for (const ws of sockets.splice(0)) {
+        try {
+          ws.terminate();
+        } catch {
+          /* ignore */
+        }
+      }
+      wss.close();
+      await new Promise<void>((resolve) => {
+        httpServer.close(() => resolve());
+      });
+    }
+  });
 });

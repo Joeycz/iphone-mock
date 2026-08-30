@@ -43,7 +43,7 @@ export function connectStudioSocket(
     pingTimer = undefined;
   };
 
-  ws.addEventListener("open", () => {
+  const onOpen = () => {
     const hello: ClientHello = {
       type: "hello",
       protocolVersion: PROTOCOL_VERSION,
@@ -57,9 +57,9 @@ export function connectStudioSocket(
       const ping: Ping = { type: "ping", t: performance.now() };
       ws.send(JSON.stringify(ping));
     }, 1000);
-  });
+  };
 
-  ws.addEventListener("message", (ev) => {
+  const onMessage = (ev: MessageEvent) => {
     let parsed: unknown;
     try {
       parsed = JSON.parse(String(ev.data));
@@ -86,16 +86,23 @@ export function connectStudioSocket(
       default:
         return;
     }
-  });
+  };
 
-  ws.addEventListener("close", () => {
+  const onClose = () => {
     stopPing();
     handlers.onClose?.();
-  });
+  };
+
+  ws.addEventListener("open", onOpen);
+  ws.addEventListener("message", onMessage);
+  ws.addEventListener("close", onClose);
 
   return {
     close() {
       stopPing();
+      ws.removeEventListener("open", onOpen);
+      ws.removeEventListener("message", onMessage);
+      ws.removeEventListener("close", onClose);
       if (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN) ws.close();
     },
     sendFakePose() {

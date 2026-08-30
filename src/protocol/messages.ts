@@ -36,7 +36,7 @@ export type PoseMessage = {
   gamma: number;
   orient: number; // screen.orientation.angle，仅 HUD；不进入 q
   absolute: boolean;
-  q: QuatXYZW; // device→Three，orient=0，校准前。PR 3 尚无转换器时固定 Q_IDENTITY
+  q: QuatXYZW; // device→Three, orient=0, uncalibrated
 };
 
 export type RoomState = {

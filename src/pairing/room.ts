@@ -191,7 +191,6 @@ export class RoomRegistry {
   }
 
   private onPose(conn: Conn, event: PoseMessage): void {
-    // Phone pose is forwarded only to studio and never echoed. No studio → accept and drop.
     if (conn.role !== "phone" || !conn.roomId) return;
     const room = this.rooms.get(conn.roomId);
     if (!room?.studio) return;

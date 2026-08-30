@@ -16,30 +16,36 @@ function CompanionApp() {
   const [phoneConnected, setPhoneConnected] = useState(false);
   const [sent, setSent] = useState(0);
   const connRef = useRef<PhoneConnection | null>(null);
+  const genRef = useRef(0);
 
   useEffect(() => () => connRef.current?.close(), []);
 
   const connect = () => {
     connRef.current?.close();
+    const gen = ++genRef.current;
     setStatus("connecting");
     connRef.current = connectPhoneSocket(
       roomId,
       {
         onHelloOk: (msg) => {
+          if (gen !== genRef.current) return;
           setStatus("hello_ok");
           setStudioConnected(msg.studioConnected);
           setPhoneConnected(msg.phoneConnected);
         },
         onHelloReject: (msg) => {
+          if (gen !== genRef.current) return;
           setStatus(`reject:${msg.reason}`);
           setPhoneConnected(false);
         },
         onRoom: (msg) => {
+          if (gen !== genRef.current) return;
           setStudioConnected(msg.studioConnected);
           setPhoneConnected(msg.phoneConnected);
         },
         onClose: () => {
-          setStatus("disconnected");
+          if (gen !== genRef.current) return;
+          setStatus((s) => (s.startsWith("reject:") ? s : "disconnected"));
           setStudioConnected(false);
           setPhoneConnected(false);
         },

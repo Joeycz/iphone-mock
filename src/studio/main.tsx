@@ -24,6 +24,7 @@ function StudioApp() {
   const [phoneConnected, setPhoneConnected] = useState(false);
   const [lastPose, setLastPose] = useState<PoseMessage | null>(null);
   const connRef = useRef<StudioConnection | null>(null);
+  const genRef = useRef(0);
 
   useEffect(() => {
     try {
@@ -37,27 +38,35 @@ function StudioApp() {
 
   const connect = () => {
     connRef.current?.close();
+    const gen = ++genRef.current;
     setLastPose(null);
     setStatus("connecting");
     connRef.current = connectStudioSocket(
       roomId,
       {
         onHelloOk: (msg) => {
+          if (gen !== genRef.current) return;
           setStatus("hello_ok");
           setStudioConnected(msg.studioConnected);
           setPhoneConnected(msg.phoneConnected);
         },
         onHelloReject: (msg) => {
+          if (gen !== genRef.current) return;
           setStatus(`reject:${msg.reason}`);
           setStudioConnected(false);
         },
         onRoom: (msg) => {
+          if (gen !== genRef.current) return;
           setStudioConnected(msg.studioConnected);
           setPhoneConnected(msg.phoneConnected);
         },
-        onPose: setLastPose,
+        onPose: (msg) => {
+          if (gen !== genRef.current) return;
+          setLastPose(msg);
+        },
         onClose: () => {
-          setStatus("disconnected");
+          if (gen !== genRef.current) return;
+          setStatus((s) => (s.startsWith("reject:") ? s : "disconnected"));
           setStudioConnected(false);
           setPhoneConnected(false);
         },

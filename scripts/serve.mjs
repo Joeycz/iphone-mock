@@ -36,7 +36,12 @@ if (!fs.existsSync(certPath) || !fs.existsSync(keyPath)) {
 }
 
 function resolveSafe(urlPath) {
-  const decoded = decodeURIComponent((urlPath.split("?")[0] || "/").replace(/\0/g, ""));
+  let decoded;
+  try {
+    decoded = decodeURIComponent((urlPath.split("?")[0] || "/").replace(/\0/g, ""));
+  } catch {
+    return null;
+  }
   const resolved = path.normalize(path.join(distDir, decoded));
   const root = distDir.endsWith(path.sep) ? distDir : `${distDir}${path.sep}`;
   if (resolved !== distDir && !resolved.startsWith(root)) return null;
