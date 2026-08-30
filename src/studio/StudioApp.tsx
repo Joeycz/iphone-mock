@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { nanoid } from "nanoid";
 import { connectStudioSocket } from "../net/studioSocket";
+import { StudioCanvas } from "./StudioCanvas";
 import { PairingPanel } from "./hud/PairingPanel";
 import { StatsHud } from "./hud/StatsHud";
 
@@ -148,7 +149,9 @@ export function StudioApp() {
   }, []);
 
   return (
-    <main style={{ fontFamily: "sans-serif", padding: 16 }}>
+    <main style={{ fontFamily: "sans-serif", padding: 16, position: "relative", minHeight: "100vh" }}>
+      <StudioCanvas />
+      <div style={{ position: "relative", zIndex: 2 }}>
       <h1>iphone-mock studio</h1>
       <PairingPanel roomId={roomId} />
       {status !== "hello_ok" ? (
@@ -168,6 +171,7 @@ export function StudioApp() {
         poseHz={hud.poseHz}
         status={status}
       />
+      </div>
     </main>
   );
 }
