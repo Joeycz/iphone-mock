@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import {
   applyScreenTexture,
+  bindScreenPlaceholder,
   makeScreenMaterial,
   SCREEN_FRAG,
   screenContentScale,
@@ -72,19 +73,22 @@ describe("cover/contain 16:9 vs 61 screen", () => {
 });
 
 describe("ScreenMaterial", () => {
-  it("is ShaderMaterial with millimetre SDF and colorspace includes", () => {
+  it("is ShaderMaterial with millimetre SDF and colorspace_fragment", () => {
     const mat = makeScreenMaterial();
     expect(mat).toBeInstanceOf(THREE.ShaderMaterial);
     expect(mat).not.toBeInstanceOf(THREE.RawShaderMaterial);
     expect(mat.toneMapped).toBe(false);
-    expect(mat.fragmentShader).toContain("#include <colorspace_pars_fragment>");
+    expect(mat.fragmentShader).not.toContain("#include <colorspace_pars_fragment>");
     expect(mat.fragmentShader).toContain("#include <colorspace_fragment>");
     expect(mat.fragmentShader).toContain("vec2 mm = (uv - 0.5) * uScreenSizeMm");
     expect(mat.fragmentShader).toContain("vec2 suv = (uvC - 0.5) / scale + 0.5");
+    expect(mat.fragmentShader).toContain("uDecodeVideo");
+    expect(mat.fragmentShader).toContain("sRGBTransferEOTF");
     expect(SCREEN_FRAG).toMatch(/if \(uCover > 0\.5\) \{[\s\S]*scale\.x = ca \/ screenAspect;[\s\S]*scale\.y = screenAspect \/ ca;/);
     expect(SCREEN_FRAG).toMatch(/\} else \{[\s\S]*scale\.y = screenAspect \/ ca;[\s\S]*scale\.x = ca \/ screenAspect;/);
     expect(mat.uniforms.uScreenSizeMm.value.x).toBeCloseTo(SCREEN_UNIFORMS.uScreenSizeMm.value.x);
     expect(mat.uniforms.uScreenSizeMm.value.y).toBeCloseTo(SCREEN_UNIFORMS.uScreenSizeMm.value.y);
+    expect(mat.uniforms.uDecodeVideo.value).toBe(0);
   });
 
   it("applyScreenTexture locks color space, filtering, flipY, and width/height aspect", () => {
@@ -106,15 +110,25 @@ describe("ScreenMaterial", () => {
     expect(mat.uniforms.uContentAspect.value).toBeCloseTo(1920 / 1080, 10);
     expect(mat.toneMapped).toBe(false);
 
+    expect(mat.uniforms.uDecodeVideo.value).toBe(0);
+
     const videoTex = new THREE.Texture();
     videoTex.image = { videoWidth: 1280, videoHeight: 720, width: 300, height: 150 };
+    (videoTex as THREE.Texture & { isVideoTexture: boolean }).isVideoTexture = true;
     applyScreenTexture(mesh, videoTex);
     expect(mat.uniforms.uContentAspect.value).toBeCloseTo(1280 / 720, 10);
+    expect(mat.uniforms.uDecodeVideo.value).toBe(1);
 
     setScreenCover(mesh, false);
     expect(mat.uniforms.uCover.value).toBe(0);
     setScreenCover(mesh, true);
     expect(mat.uniforms.uCover.value).toBe(1);
+
+    const placeholder = bindScreenPlaceholder(mesh);
+    expect(mat.uniforms.uMap.value).toBe(placeholder);
+    expect(mat.uniforms.uDecodeVideo.value).toBe(0);
+    expect(mat.uniforms.uContentAspect.value).toBeCloseTo(62.3 / 134.9, 10);
+    placeholder.dispose();
   });
 });
 
@@ -161,5 +175,20 @@ describe("screen sources", () => {
     expect(src).not.toMatch(/statusBar/i);
     expect(src).not.toMatch(/safe-?area/i);
     expect(src).not.toMatch(/battery|wifi|cellular/i);
+  });
+
+  it("binds a placeholder before async decode and uploads canvas at 30fps via useFrame", () => {
+    const imageSrc = readFileSync(join(process.cwd(), "src/screen/ImageDriver.ts"), "utf8");
+    expect(imageSrc).toMatch(/bindScreenPlaceholder/);
+    expect(imageSrc).toMatch(/onerror/);
+    const videoSrc = readFileSync(join(process.cwd(), "src/screen/VideoDriver.ts"), "utf8");
+    expect(videoSrc).toMatch(/bindScreenPlaceholder/);
+    expect(videoSrc).toMatch(/addEventListener\("error"/);
+    const canvasSrc = readFileSync(join(process.cwd(), "src/screen/CanvasDriver.ts"), "utf8");
+    expect(canvasSrc).not.toMatch(/requestAnimationFrame/);
+    expect(canvasSrc).toMatch(/1000 \/ 30/);
+    const studioSrc = readFileSync(join(process.cwd(), "src/studio/StudioCanvas.tsx"), "utf8");
+    expect(studioSrc).toMatch(/useFrame/);
+    expect(studioSrc).toMatch(/\.tick\?/);
   });
 });

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { applyScreenTexture, writeContentAspect } from "../scene/ScreenMaterial";
+import { applyScreenTexture, bindScreenPlaceholder, writeContentAspect } from "../scene/ScreenMaterial";
 import type { ScreenDriver } from "./types";
 
 export class ImageDriver implements ScreenDriver {
@@ -17,16 +17,19 @@ export class ImageDriver implements ScreenDriver {
     this.detach();
     this.mesh = mesh;
     const generation = ++this.generation;
+    this.bindPlaceholder(mesh);
     const image = new Image();
     this.image = image;
     image.onload = () => {
       if (generation !== this.generation || this.mesh !== mesh) return;
       const texture = new THREE.Texture(image);
-      this.texture?.dispose();
-      this.texture = texture;
-      applyScreenTexture(mesh, texture);
-      writeContentAspect(mesh, image.naturalWidth || image.width, image.naturalHeight || image.height);
+      this.swapTexture(mesh, texture, image.naturalWidth || image.width, image.naturalHeight || image.height);
       texture.needsUpdate = true;
+    };
+    image.onerror = () => {
+      if (generation !== this.generation || this.mesh !== mesh) return;
+      const mat = mesh.material as THREE.ShaderMaterial;
+      if (mat.uniforms.uMap.value !== this.texture) this.bindPlaceholder(mesh);
     };
     image.src = this.url;
   }
@@ -36,6 +39,7 @@ export class ImageDriver implements ScreenDriver {
     this.mesh = null;
     if (this.image) {
       this.image.onload = null;
+      this.image.onerror = null;
       this.image = null;
     }
   }
@@ -45,5 +49,19 @@ export class ImageDriver implements ScreenDriver {
     this.texture?.dispose();
     this.texture = null;
     URL.revokeObjectURL(this.url);
+  }
+
+  private bindPlaceholder(mesh: THREE.Mesh): void {
+    const prev = this.texture;
+    this.texture = bindScreenPlaceholder(mesh);
+    if (prev && prev !== this.texture) prev.dispose();
+  }
+
+  private swapTexture(mesh: THREE.Mesh, texture: THREE.Texture, width: number, height: number): void {
+    const prev = this.texture;
+    this.texture = texture;
+    applyScreenTexture(mesh, texture);
+    writeContentAspect(mesh, width, height);
+    if (prev && prev !== texture) prev.dispose();
   }
 }

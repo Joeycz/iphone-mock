@@ -3,9 +3,12 @@ import { applyScreenTexture, writeContentAspect } from "../scene/ScreenMaterial"
 import type { DemoUi } from "./demoUi";
 import type { ScreenDriver } from "./types";
 
+const SOURCE_INTERVAL_MS = 1000 / 30;
+
 export class CanvasDriver implements ScreenDriver {
   private texture: THREE.CanvasTexture | null = null;
-  private raf = 0;
+  private attached = false;
+  private lastUpload = Number.NEGATIVE_INFINITY;
   private readonly ui: DemoUi;
 
   constructor(ui: DemoUi) {
@@ -13,23 +16,26 @@ export class CanvasDriver implements ScreenDriver {
   }
 
   attach(mesh: THREE.Mesh): void {
-    this.detach();
+    this.attached = true;
     const texture = this.texture ?? new THREE.CanvasTexture(this.ui.canvas);
     this.texture = texture;
+    this.ui.tick(performance.now());
     applyScreenTexture(mesh, texture);
     writeContentAspect(mesh, this.ui.canvas.width, this.ui.canvas.height);
     texture.needsUpdate = true;
-    const loop = (now: number) => {
-      this.ui.tick(now);
-      texture.needsUpdate = true;
-      this.raf = requestAnimationFrame(loop);
-    };
-    this.raf = requestAnimationFrame(loop);
+    this.lastUpload = performance.now();
+  }
+
+  tick(nowMs: number): void {
+    if (!this.attached || !this.texture) return;
+    if (nowMs - this.lastUpload < SOURCE_INTERVAL_MS) return;
+    this.lastUpload = nowMs;
+    this.ui.tick(nowMs);
+    this.texture.needsUpdate = true;
   }
 
   detach(): void {
-    if (this.raf) cancelAnimationFrame(this.raf);
-    this.raf = 0;
+    this.attached = false;
   }
 
   dispose(): void {

@@ -1,5 +1,5 @@
-import { Canvas } from "@react-three/fiber";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import { PhoneRig } from "../scene/PhoneRig";
 import { StudioLights } from "../scene/lights";
@@ -23,14 +23,23 @@ function stageScale(width: number, height: number): number {
   return Math.min(width / W, height / H);
 }
 
+function ScreenTicker({ driverRef }: { driverRef: RefObject<ScreenDriver | null> }) {
+  useFrame(() => {
+    driverRef.current?.tick?.(performance.now());
+  });
+  return null;
+}
+
 function StudioScene({
   preset,
   onDrawingBuffer,
   onScreenMesh,
+  driverRef,
 }: {
   preset: CameraPresetName;
   onDrawingBuffer: (width: number, height: number) => void;
   onScreenMesh: (mesh: THREE.Mesh) => void;
+  driverRef: RefObject<ScreenDriver | null>;
 }) {
   return (
     <>
@@ -38,6 +47,7 @@ function StudioScene({
       <StudioLights />
       <PhoneRig onScreenMesh={onScreenMesh} />
       <StudioCamera preset={preset} />
+      <ScreenTicker driverRef={driverRef} />
       <DrawingBufferProbe onSize={onDrawingBuffer} />
     </>
   );
@@ -137,7 +147,12 @@ export function StudioCanvas() {
             cam.updateProjectionMatrix();
           }}
         >
-          <StudioScene preset={preset} onDrawingBuffer={onDrawingBuffer} onScreenMesh={onScreenMesh} />
+          <StudioScene
+            preset={preset}
+            onDrawingBuffer={onDrawingBuffer}
+            onScreenMesh={onScreenMesh}
+            driverRef={driverRef}
+          />
         </Canvas>
       </div>
       <StatsHud width={buffer.width} height={buffer.height} />

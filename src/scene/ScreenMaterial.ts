@@ -10,6 +10,7 @@ export const SCREEN_UNIFORMS = {
   uCover: { value: 1 }, // 1 cover（产品 UI 铺满，默认）, 0 contain
   uLetterbox: { value: new THREE.Color("#000000") },
   uUvRect: { value: new THREE.Vector4(0, 0, 1, 1) }, // v2 crop，默认全图
+  uDecodeVideo: { value: 0 }, // VideoTexture is RGBA8 in r170; sample is still sRGB-encoded
 };
 
 export const SCREEN_VERT = /* glsl */ `
@@ -22,7 +23,6 @@ void main() {
 
 export const SCREEN_FRAG = /* glsl */ `
 #include <common>
-#include <colorspace_pars_fragment>
 uniform sampler2D uMap;
 uniform float uContentAspect;    // MUST be content width/height
 uniform vec2  uScreenSizeMm;
@@ -32,6 +32,7 @@ uniform float uIslandTopMm;
 uniform float uCover;
 uniform vec3  uLetterbox;
 uniform vec4  uUvRect;
+uniform float uDecodeVideo;
 varying vec2 vUv;
 
 float sdRoundBox(vec2 p, vec2 b, float r) {
@@ -74,8 +75,13 @@ void main() {
     else                   scale.x = ca / screenAspect;      // 内容更高：左右留边，满高
   }
   vec2 suv = (uvC - 0.5) / scale + 0.5;
-  vec3 col = (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0)
-    ? uLetterbox : texture2D(uMap, suv).rgb;
+  vec3 col;
+  if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) {
+    col = uLetterbox;
+  } else {
+    col = texture2D(uMap, suv).rgb;
+    if (uDecodeVideo > 0.5) col = sRGBTransferEOTF(vec4(col, 1.0)).rgb;
+  }
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }
@@ -109,9 +115,13 @@ export function makeScreenMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.clone(SCREEN_UNIFORMS),
     vertexShader: SCREEN_VERT,
-    fragmentShader: SCREEN_FRAG, // 含 #include <colorspace_pars_fragment> 与末尾 colorspace_fragment
+    fragmentShader: SCREEN_FRAG, // colorspace_pars lives on the ShaderMaterial prefix; colorspace_fragment is required
     toneMapped: false,
   });
+}
+
+function isVideoTexture(texture: THREE.Texture): boolean {
+  return (texture as THREE.VideoTexture).isVideoTexture === true;
 }
 
 export function applyScreenTexture(mesh: THREE.Mesh, texture: THREE.Texture) {
@@ -123,12 +133,22 @@ export function applyScreenTexture(mesh: THREE.Mesh, texture: THREE.Texture) {
   texture.flipY = true; // 锁死：图像/视频顶 → UV v=1（Island）。VideoTexture 默认 true，禁止改 false
   const mat = mesh.material as THREE.ShaderMaterial;
   mat.uniforms.uMap.value = texture;
+  mat.uniforms.uDecodeVideo.value = isVideoTexture(texture) ? 1 : 0;
   const img = texture.image as { width?: number; height?: number; videoWidth?: number; videoHeight?: number };
   const w = img.videoWidth ?? img.width;
   const h = img.videoHeight ?? img.height;
   if (w && h) mat.uniforms.uContentAspect.value = w / h; // width/height，唯一约定
   mat.toneMapped = false;
   mat.needsUpdate = true;
+}
+
+/** 1×1 fill so async image/video attach rebinds uMap before the previous texture is disposed. */
+export function bindScreenPlaceholder(mesh: THREE.Mesh): THREE.DataTexture {
+  const tex = new THREE.DataTexture(new Uint8Array([8, 8, 10, 255]), 1, 1);
+  tex.needsUpdate = true;
+  applyScreenTexture(mesh, tex);
+  writeContentAspect(mesh, 62.3, 134.9);
+  return tex;
 }
 
 export function setScreenCover(mesh: THREE.Mesh, cover: boolean) {
