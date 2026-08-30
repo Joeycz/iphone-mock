@@ -5,7 +5,16 @@ import type { UvRect } from "../../scene/ScreenMaterial";
 const UV_LABELS = ["u0", "v0", "u1", "v1"] as const;
 
 async function openIphoneMirror(): Promise<string | null> {
-  const res = await fetch("/__iphone-mock/open-iphone-mirror", { method: "POST" });
+  let res: Response;
+  try {
+    res = await fetch("/__iphone-mock/open-iphone-mirror", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+  } catch (err) {
+    return err instanceof Error ? err.message : "无法连接棚服务";
+  }
   const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
   if (!res.ok || !body?.ok) return body?.error || `无法打开 QuickTime (${res.status})`;
   return null;

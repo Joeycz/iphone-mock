@@ -1,6 +1,15 @@
 import http from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { iphoneMirrorMiddleware, setOpenIphoneMirrorForTests } from "../src/server/iphoneMirror.ts";
+import {
+  iphoneMirrorMiddleware,
+  setOpenIphoneMirrorForTests,
+  studioHelperAllowed,
+} from "../src/server/iphoneMirror.ts";
+import type { IncomingMessage } from "node:http";
+
+function fakeReq(headers: Record<string, string>): IncomingMessage {
+  return { headers } as IncomingMessage;
+}
 
 type TestServer = { origin: string; close: () => Promise<void> };
 const servers: http.Server[] = [];
@@ -33,6 +42,34 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((s) => new Promise<void>((r) => s.close(() => r()))));
 });
 
+describe("studioHelperAllowed", () => {
+  it("allows Sec-Fetch-Site same-origin even without Origin", () => {
+    expect(
+      studioHelperAllowed(fakeReq({ "sec-fetch-site": "same-origin", host: "192.168.1.10:5173" })),
+    ).toBe(true);
+  });
+
+  it("allows localhost Origin against 127.0.0.1 Host on the same port", () => {
+    expect(
+      studioHelperAllowed(
+        fakeReq({ origin: "https://localhost:5173", host: "127.0.0.1:5173" }),
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects cross-site Origin", () => {
+    expect(
+      studioHelperAllowed(
+        fakeReq({
+          origin: "https://evil.example",
+          host: "192.168.1.10:5173",
+          "sec-fetch-site": "cross-site",
+        }),
+      ),
+    ).toBe(false);
+  });
+});
+
 describe("iphoneMirrorMiddleware", () => {
   it("rejects missing Origin", async () => {
     const srv = await listen();
@@ -61,6 +98,28 @@ describe("iphoneMirrorMiddleware", () => {
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
+    await srv.close();
+  });
+
+  it("POST with Sec-Fetch-Site same-origin succeeds without Origin", async () => {
+    setOpenIphoneMirrorForTests(async () => ({ ok: true }));
+    const srv = await listen();
+    const res = await fetch(`${srv.origin}/__iphone-mock/open-iphone-mirror`, {
+      method: "POST",
+      headers: { "Sec-Fetch-Site": "same-origin", Host: new URL(srv.origin).host },
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    await srv.close();
+  });
+
+  it("403 body is JSON with error", async () => {
+    const srv = await listen();
+    const res = await fetch(`${srv.origin}/__iphone-mock/open-iphone-mirror`, { method: "POST" });
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { ok: boolean; error: string };
+    expect(body.ok).toBe(false);
+    expect(body.error).toMatch(/LAN/);
     await srv.close();
   });
 });
