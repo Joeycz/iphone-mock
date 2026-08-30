@@ -37,7 +37,7 @@ export function StatsHud({
         maxWidth: 420,
       }}
     >
-      <div>status {status}</div>
+      <div>status {status === "replaced" ? "被替换" : status}</div>
       <div>studioConnected {String(studioConnected)}</div>
       <div>phoneConnected {String(phoneConnected)}</div>
       <div>

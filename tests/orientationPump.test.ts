@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildPhonePose } from "../src/net/phoneSocket.ts";
 import { Q_IDENTITY } from "../src/protocol/messages.ts";
 import {
   createEulerGate,
@@ -48,7 +49,19 @@ describe("eulerDeltaDeg", () => {
 });
 
 describe("PR3 pose q placeholder", () => {
-  it("is identity (conversion is PR 5)", () => {
-    expect(Q_IDENTITY).toEqual({ x: 0, y: 0, z: 0, w: 1 });
+  it("buildPhonePose keeps q as identity and orient as a HUD field", () => {
+    const msg = buildPhonePose(3, 12.5, {
+      alpha: 10,
+      beta: 20,
+      gamma: 30,
+      orient: 90,
+      absolute: false,
+    });
+    expect(msg.type).toBe("pose");
+    expect(msg.seq).toBe(3);
+    expect(msg.t).toBe(12.5);
+    expect(msg.orient).toBe(90);
+    expect(msg.q).toEqual({ x: 0, y: 0, z: 0, w: 1 });
+    expect(msg.q).toEqual(Q_IDENTITY);
   });
 });

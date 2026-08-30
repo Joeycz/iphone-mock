@@ -102,10 +102,11 @@ export function handleCaRequest(
       res.end("mkcert-rootCA.cer missing. Run npm run certs.\n");
       return;
     }
-    // application/x-x509-ca-cert + .cer name: iOS "Profile Downloaded", not Files octet-stream.
+    // CA MIME + .cer URL. `inline` (not attachment): Safari attachment often dumps into Files
+    // instead of 「描述文件已下载」. Filename still .cer for the profile installer.
     res.writeHead(200, {
       "Content-Type": "application/x-x509-ca-cert",
-      "Content-Disposition": 'attachment; filename="mkcert-rootCA.cer"',
+      "Content-Disposition": 'inline; filename="mkcert-rootCA.cer"',
       "Content-Length": body.length,
       "Cache-Control": "no-store",
     });
@@ -125,16 +126,31 @@ export function handleCaRequest(
   res.end("Not found\n");
 }
 
+let caServer: http.Server | undefined;
+let caListenError: string | null = null;
+
 export function sendLanJson(res: ServerResponse): void {
-  let body: string;
+  let ips: unknown[] = [];
+  let picked = "";
   try {
-    body = fs.readFileSync(LAN_JSON_PATH, "utf8");
+    const parsed = JSON.parse(fs.readFileSync(LAN_JSON_PATH, "utf8")) as {
+      ips?: unknown;
+      picked?: unknown;
+    };
+    if (Array.isArray(parsed.ips)) ips = parsed.ips;
+    if (typeof parsed.picked === "string") picked = parsed.picked;
   } catch {
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("lan.json missing. Run npm run certs.\n");
-    return;
+    /* certs not run; still return caOk so a bind failure is visible */
   }
-  const buf = Buffer.from(body, "utf8");
+  const buf = Buffer.from(
+    JSON.stringify({
+      ips,
+      picked,
+      caOk: caListenError === null,
+      caError: caListenError,
+    }),
+    "utf8",
+  );
   res.writeHead(200, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
@@ -155,25 +171,39 @@ export function lanJsonMiddleware(
   sendLanJson(res);
 }
 
-let caServer: http.Server | undefined;
+export function getCaListenError(): string | null {
+  return caListenError;
+}
 
-export function startCaServer(): void {
+export function hasCaServer(): boolean {
+  return caServer !== undefined;
+}
+
+export function startCaServer(port = CA_PORT, host = "0.0.0.0"): void {
   if (caServer) return;
+  caListenError = null;
   const server = http.createServer((req, res) => {
     handleCaRequest(req, res);
   });
   server.on("error", (err) => {
-    console.error("[ca]", err);
+    caListenError = err instanceof Error ? err.message : String(err);
+    console.error(`[ca] HTTP ${host}:${port} bind failed`, err);
+    if (caServer === server) caServer = undefined;
+    server.close();
   });
-  // HTTP, not HTTPS: iPhone must fetch the CA before it can trust :5173.
-  server.listen(CA_PORT);
   caServer = server;
+  // HTTP, not HTTPS: iPhone must fetch the CA before it can trust :5173.
+  // Assign before listen so a sync EADDRINUSE can nil the singleton in `error`.
+  server.listen(port, host, () => {
+    caListenError = null;
+  });
 }
 
 export function stopCaServer(): void {
   const server = caServer;
   caServer = undefined;
-  if (server?.listening) server.close();
+  if (!server) return;
+  server.close();
 }
 
 function hookSignal(server: ViteDevServer | PreviewServer): () => void {

@@ -34,6 +34,21 @@ export type PhoneConnection = {
   sendFakePose(): void;
 };
 
+/** PR 3: q is identity. PR 5 swaps in deviceToThreeQuat; orient stays a HUD field. */
+export function buildPhonePose(seq: number, t: number, sample: PhonePoseSample): PoseMessage {
+  return {
+    type: "pose",
+    seq,
+    t,
+    alpha: sample.alpha,
+    beta: sample.beta,
+    gamma: sample.gamma,
+    orient: sample.orient,
+    absolute: sample.absolute,
+    q: { ...Q_IDENTITY },
+  };
+}
+
 export function connectPhoneSocket(
   roomId: string,
   handlers: PhoneHandlers = {},
@@ -110,19 +125,7 @@ export function connectPhoneSocket(
   const sendPose = (sample: PhonePoseSample): boolean => {
     if (ws.readyState !== WebSocket.OPEN) return false;
     seq = (seq + 1) >>> 0;
-    const pose: PoseMessage = {
-      type: "pose",
-      seq,
-      t: performance.now(),
-      alpha: sample.alpha,
-      beta: sample.beta,
-      gamma: sample.gamma,
-      orient: sample.orient,
-      absolute: sample.absolute,
-      // PR 5 replaces this with deviceToThreeQuat; protocol field must exist now.
-      q: { ...Q_IDENTITY },
-    };
-    ws.send(JSON.stringify(pose));
+    ws.send(JSON.stringify(buildPhonePose(seq, performance.now(), sample)));
     return true;
   };
 

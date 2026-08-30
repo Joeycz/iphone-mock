@@ -4,16 +4,20 @@ import { caPageUrl, drawQr, isLoopbackHost, phoneUrl } from "../../pairing/qr";
 const CA_DONE_KEY = "iphone-mock.caInstalled";
 const LAN_HOST_KEY = "iphone-mock.lanHost";
 
-type LanJson = { ips: string[]; picked: string };
+type LanJson = { ips: string[]; picked: string; caOk: boolean; caError: string | null };
 
 function parseLan(data: unknown): LanJson {
-  if (typeof data !== "object" || data === null) return { ips: [], picked: "" };
+  if (typeof data !== "object" || data === null) {
+    return { ips: [], picked: "", caOk: true, caError: null };
+  }
   const rec = data as Record<string, unknown>;
   const ips = Array.isArray(rec.ips)
     ? rec.ips.filter((ip): ip is string => typeof ip === "string" && !isLoopbackHost(ip))
     : [];
   const picked = typeof rec.picked === "string" && ips.includes(rec.picked) ? rec.picked : (ips[0] ?? "");
-  return { ips, picked };
+  const caOk = rec.caOk !== false;
+  const caError = typeof rec.caError === "string" ? rec.caError : null;
+  return { ips, picked, caOk, caError };
 }
 
 function readCaDone(): boolean {
@@ -33,26 +37,36 @@ export function PairingPanel({ roomId }: { roomId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/__iphone-mock/lan.json")
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("lan.json"))))
-      .then((data: unknown) => {
-        if (cancelled) return;
-        const parsed = parseLan(data);
-        setLan(parsed);
-        let saved = "";
-        try {
-          saved = localStorage.getItem(LAN_HOST_KEY) ?? "";
-        } catch {
-          saved = "";
-        }
-        const next = parsed.ips.includes(saved) ? saved : parsed.picked;
-        setHost(next);
-      })
-      .catch(() => {
-        if (!cancelled) setLan({ ips: [], picked: "" });
-      });
+    const load = () => {
+      void fetch("/__iphone-mock/lan.json")
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error("lan.json"))))
+        .then((data: unknown) => {
+          if (cancelled) return;
+          const parsed = parseLan(data);
+          setLan(parsed);
+          setHost((current) => {
+            if (current && parsed.ips.includes(current)) return current;
+            let saved = "";
+            try {
+              saved = localStorage.getItem(LAN_HOST_KEY) ?? "";
+            } catch {
+              saved = "";
+            }
+            return parsed.ips.includes(saved) ? saved : parsed.picked;
+          });
+        })
+        .catch(() => {
+          if (!cancelled) setLan({ ips: [], picked: "", caOk: true, caError: null });
+        });
+    };
+    load();
+    // Bind errors land on the next tick; refetch so PairingPanel can show :5174 failure.
+    const t1 = window.setTimeout(load, 300);
+    const t2 = window.setTimeout(load, 1500);
     return () => {
       cancelled = true;
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
     };
   }, []);
 
@@ -77,13 +91,21 @@ export function PairingPanel({ roomId }: { roomId: string }) {
   useEffect(() => {
     const canvas = phoneQrRef.current;
     if (!canvas || !urls.phone) return;
-    void drawQr(canvas, urls.phone);
+    let cancelled = false;
+    void drawQr(canvas, urls.phone, 192, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
   }, [urls.phone]);
 
   useEffect(() => {
     const canvas = caQrRef.current;
     if (!canvas || !urls.ca || caDone) return;
-    void drawQr(canvas, urls.ca);
+    let cancelled = false;
+    void drawQr(canvas, urls.ca, 192, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
   }, [urls.ca, caDone]);
 
   const markCaDone = (done: boolean) => {
@@ -137,6 +159,13 @@ export function PairingPanel({ roomId }: { roomId: string }) {
         </p>
       ) : null}
       {!httpsOk ? <p>当前页不是 HTTPS，iOS 无法授权陀螺仪；也勿把 https 页连到 ws://。</p> : null}
+      {lan && !lan.caOk ? (
+        <p>
+          CA 下载站 HTTP :5174 未能启动
+          {lan.caError ? `（${lan.caError}）` : ""}
+          。请关掉占用该端口的进程后重启 <code>npm run dev</code>。
+        </p>
+      ) : null}
 
       {!caDone ? (
         <div style={{ border: "1px solid #ccc", padding: 12, marginBottom: 16 }}>

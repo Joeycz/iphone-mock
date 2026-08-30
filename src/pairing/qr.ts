@@ -23,11 +23,22 @@ export function caPageUrl(lanHost: string, port = 5174): string {
   return `http://${host}:${port}/`;
 }
 
-export async function drawQr(canvas: HTMLCanvasElement, text: string, width = 192): Promise<void> {
-  await QRCode.toCanvas(canvas, text, {
+export async function drawQr(
+  canvas: HTMLCanvasElement,
+  text: string,
+  width = 192,
+  isStale?: () => boolean,
+): Promise<void> {
+  const scratch = document.createElement("canvas");
+  await QRCode.toCanvas(scratch, text, {
     width,
     margin: 1,
     errorCorrectionLevel: "M",
     color: { dark: "#111111", light: "#ffffff" },
   });
+  if (isStale?.()) return;
+  canvas.width = scratch.width;
+  canvas.height = scratch.height;
+  const ctx = canvas.getContext("2d");
+  if (ctx) ctx.drawImage(scratch, 0, 0);
 }

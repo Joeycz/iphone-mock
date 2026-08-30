@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { connectPhoneSocket } from "../net/phoneSocket";
+import { connectPhoneSocket, type PhoneConnection } from "../net/phoneSocket";
 import { drawPoseGlyph, POSE_GLYPH_CSS, sizePoseGlyphCanvas } from "./PoseGlyph";
 import {
   createEulerGate,
@@ -17,9 +17,15 @@ function readPhoneRoomId(): string {
 
 type Perm = "idle" | "granted" | "denied" | "unsupported";
 
+function statusLabel(status: string): string {
+  if (status === "replaced") return "被替换";
+  return status;
+}
+
 export function CompanionApp() {
   const roomId = readPhoneRoomId();
   const [perm, setPerm] = useState<Perm>("idle");
+  const [enabling, setEnabling] = useState(false);
   const [status, setStatus] = useState("disconnected");
   const [studioConnected, setStudioConnected] = useState(false);
   const [phoneConnected, setPhoneConnected] = useState(false);
@@ -32,9 +38,14 @@ export function CompanionApp() {
     poseHz: 0,
   });
   const [holdPortrait, setHoldPortrait] = useState(false);
+  const secure = typeof window === "undefined" || window.isSecureContext;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gateRef = useRef<EulerGate | null>(null);
+  const connRef = useRef<PhoneConnection | null>(null);
+  const reconnectRef = useRef<() => void>(() => {});
+  const permRef = useRef<Perm>("idle");
+  const enableInFlight = useRef(false);
   const poseRef = useRef({
     alpha: 0,
     beta: 0,
@@ -47,54 +58,35 @@ export function CompanionApp() {
   const alignedTimer = useRef<number | undefined>(undefined);
 
   const enableMotion = async () => {
-    const result = await requestOrientationPermission();
-    setPerm(result);
-    if (result === "granted") {
-      try {
-        const orientation = screen.orientation as
-          | (ScreenOrientation & { lock?: (type: string) => Promise<void> })
-          | null
-          | undefined;
-        await orientation?.lock?.("portrait");
-      } catch {
-        setHoldPortrait(true);
+    if (enableInFlight.current) return;
+    enableInFlight.current = true;
+    setEnabling(true);
+    try {
+      const result = await requestOrientationPermission();
+      // Ignore a late denied/throw if an earlier call already granted.
+      if (permRef.current === "granted") return;
+      permRef.current = result;
+      setPerm(result);
+      if (result === "granted") {
+        try {
+          const orientation = screen.orientation as
+            | (ScreenOrientation & { lock?: (type: string) => Promise<void> })
+            | null
+            | undefined;
+          await orientation?.lock?.("portrait");
+        } catch {
+          setHoldPortrait(true);
+        }
       }
+    } finally {
+      enableInFlight.current = false;
+      setEnabling(false);
     }
   };
 
   useEffect(() => {
-    if (perm !== "granted" || !roomId) return;
-    const conn = connectPhoneSocket(
-      roomId,
-      {
-        onHelloOk: (msg) => {
-          setStatus("hello_ok");
-          setStudioConnected(msg.studioConnected);
-          setPhoneConnected(msg.phoneConnected);
-        },
-        onHelloReject: (msg) => {
-          setStatus(`reject:${msg.reason}`);
-          setPhoneConnected(false);
-        },
-        onRoom: (msg) => {
-          setStudioConnected(msg.studioConnected);
-          setPhoneConnected(msg.phoneConnected);
-        },
-        onCalibrate: () => {
-          setAligned(true);
-          if (alignedTimer.current !== undefined) window.clearTimeout(alignedTimer.current);
-          alignedTimer.current = window.setTimeout(() => setAligned(false), 1200);
-        },
-        onClose: () => {
-          setStatus((s) => (s.startsWith("reject:") ? s : "disconnected"));
-          setStudioConnected(false);
-          setPhoneConnected(false);
-        },
-      },
-      true, // refresh / StrictMode remount must reclaim the single phone slot
-    );
+    if (perm !== "granted") return;
     gateRef.current = createEulerGate(performance.now());
-
     const canvas = canvasRef.current;
     if (canvas) sizePoseGlyphCanvas(canvas);
 
@@ -120,7 +112,7 @@ export function CompanionApp() {
       if (!gate) return;
       const absolute = event.absolute === true;
       if (!shouldSendEuler(gate, now, alpha, beta, gamma, absolute)) return;
-      if (!conn.sendPose({ alpha, beta, gamma, orient, absolute })) return;
+      if (!connRef.current?.sendPose({ alpha, beta, gamma, orient, absolute })) return;
       markEulerSent(gate, now, alpha, beta, gamma);
       p.times.push(now);
       while (p.times.length && p.times[0]! < now - 1000) p.times.shift();
@@ -128,8 +120,79 @@ export function CompanionApp() {
 
     return () => {
       stopPump();
-      conn.close();
       if (alignedTimer.current !== undefined) window.clearTimeout(alignedTimer.current);
+    };
+  }, [perm]);
+
+  useEffect(() => {
+    if (perm !== "granted" || !roomId) return;
+    let cancelled = false;
+    let gen = 0;
+    let timer: number | undefined;
+
+    const connect = () => {
+      if (cancelled) return;
+      gen += 1;
+      const my = gen;
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+      connRef.current?.close();
+      connRef.current = connectPhoneSocket(
+        roomId,
+        {
+          onHelloOk: (msg) => {
+            if (cancelled || my !== gen) return;
+            setStatus("hello_ok");
+            setStudioConnected(msg.studioConnected);
+            setPhoneConnected(msg.phoneConnected);
+          },
+          onHelloReject: (msg) => {
+            if (cancelled || my !== gen) return;
+            setStatus(`reject:${msg.reason}`);
+            setPhoneConnected(false);
+          },
+          onRoom: (msg) => {
+            if (cancelled || my !== gen) return;
+            setStudioConnected(msg.studioConnected);
+            setPhoneConnected(msg.phoneConnected);
+          },
+          onCalibrate: () => {
+            if (cancelled || my !== gen) return;
+            setAligned(true);
+            if (alignedTimer.current !== undefined) window.clearTimeout(alignedTimer.current);
+            alignedTimer.current = window.setTimeout(() => setAligned(false), 1200);
+          },
+          onClose: () => {
+            if (cancelled || my !== gen) return;
+            setStatus((s) => {
+              if (s === "hello_ok" || s === "replaced") return "replaced";
+              if (s.startsWith("reject:")) return s;
+              return "disconnected";
+            });
+            setStudioConnected(false);
+            setPhoneConnected(false);
+            timer = window.setTimeout(connect, 500);
+          },
+        },
+        true, // always force=1: refresh / StrictMode / background drop must reclaim the slot
+      );
+    };
+
+    reconnectRef.current = connect;
+    connect();
+
+    const onVis = () => {
+      if (document.visibilityState === "visible") connect();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVis);
+      connRef.current?.close();
+      connRef.current = null;
     };
   }, [perm, roomId]);
 
@@ -182,18 +245,27 @@ export function CompanionApp() {
   }, []);
 
   const fmt = (n: number | null) => (n === null ? "—" : n.toFixed(1));
+  const granted = perm === "granted";
 
   return (
     <main style={{ padding: 16, maxWidth: 480, boxSizing: "border-box" }}>
       <h1 style={{ fontSize: 20 }}>iphone-mock 伴侣</h1>
       {!roomId ? <p>缺少 room 参数，请从棚页扫码。</p> : null}
 
+      {!secure ? (
+        <p>
+          当前页不是受信任的 HTTPS。请先用 iPhone 打开棚页上的 HTTP CA
+          码（:5174），安装并<strong>完全信任</strong> <code>mkcert-rootCA.cer</code>
+          ，然后重新扫 HTTPS 伴侣二维码。仅点证书警告里的「继续访问」不够，运动传感器不会授权。
+        </p>
+      ) : null}
+
       {perm === "idle" || perm === "denied" || perm === "unsupported" ? (
         <p>
           <button
             type="button"
             onClick={() => void enableMotion()}
-            disabled={!roomId}
+            disabled={!roomId || enabling}
             style={{
               fontSize: 20,
               padding: "16px 18px",
@@ -205,34 +277,50 @@ export function CompanionApp() {
               fontWeight: 600,
             }}
           >
-            启用运动传感器
+            {enabling ? "正在请求权限…" : "启用运动传感器"}
           </button>
         </p>
       ) : null}
 
-      {perm === "denied" ? (
+      {perm === "denied" && secure ? (
         <p>权限被拒。请到「设置 → Safari → 运动与方向访问」打开，或重装描述文件后再试。系统不会再次弹窗。</p>
       ) : null}
+      {perm === "denied" && !secure ? (
+        <p>权限失败多半是证书未完全信任，而不是运动开关。装好 CA 后重新扫码。</p>
+      ) : null}
       {perm === "unsupported" ? <p>此浏览器不支持 DeviceOrientationEvent。</p> : null}
-      {holdPortrait ? <p>请竖持手机。横屏时 orient 只显示在 HUD，不进入姿态。</p> : null}
-
-      <canvas
-        ref={canvasRef}
-        width={POSE_GLYPH_CSS}
-        height={POSE_GLYPH_CSS}
-        style={{ width: POSE_GLYPH_CSS, height: POSE_GLYPH_CSS, display: "block", margin: "12px 0" }}
-      />
 
       <p>studioConnected {String(studioConnected)}</p>
       <p>phoneConnected {String(phoneConnected)}</p>
       <p>{studioConnected ? "正在发送" : "棚未连接"}</p>
-      <p>status {status}</p>
-      {aligned ? <p>已对齐</p> : null}
-      <p>
-        α {fmt(hud.alpha)}　β {fmt(hud.beta)}　γ {fmt(hud.gamma)}　orient {fmt(hud.orient)}　Hz{" "}
-        {hud.poseHz.toFixed(0)}
-      </p>
-      <p>请按你想要的起始握持拿好，回到电脑点校准。</p>
+      <p>status {statusLabel(status)}</p>
+      {status === "replaced" ? <p>被替换</p> : null}
+
+      {granted && status !== "hello_ok" ? (
+        <p>
+          <button type="button" onClick={() => reconnectRef.current()}>
+            重新连接
+          </button>
+        </p>
+      ) : null}
+
+      {granted ? (
+        <>
+          {holdPortrait ? <p>请竖持手机。横屏时 orient 只显示在 HUD，不进入姿态。</p> : null}
+          <canvas
+            ref={canvasRef}
+            width={POSE_GLYPH_CSS}
+            height={POSE_GLYPH_CSS}
+            style={{ width: POSE_GLYPH_CSS, height: POSE_GLYPH_CSS, display: "block", margin: "12px 0" }}
+          />
+          {aligned ? <p>已对齐</p> : null}
+          <p>
+            α {fmt(hud.alpha)}　β {fmt(hud.beta)}　γ {fmt(hud.gamma)}　orient {fmt(hud.orient)}　Hz{" "}
+            {hud.poseHz.toFixed(0)}
+          </p>
+          <p>请按你想要的起始握持拿好，回到电脑点校准。</p>
+        </>
+      ) : null}
     </main>
   );
 }

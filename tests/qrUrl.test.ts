@@ -40,12 +40,21 @@ describe("caPageUrl", () => {
     expect(parsed.hostname).not.toBe("localhost");
     expect(parsed.hostname).not.toBe("127.0.0.1");
   });
+
+  it("rejects loopback hosts so they cannot be printed on the CA QR", () => {
+    expect(() => caPageUrl("localhost")).toThrow(/LAN address/);
+    expect(() => caPageUrl("127.0.0.1")).toThrow(/LAN address/);
+    expect(() => caPageUrl("::1")).toThrow(/LAN address/);
+    expect(() => caPageUrl("")).toThrow(/LAN address/);
+  });
 });
 
 describe("isLoopbackHost", () => {
   it("detects loopback spellings", () => {
     expect(isLoopbackHost("localhost")).toBe(true);
     expect(isLoopbackHost("127.0.0.1")).toBe(true);
+    expect(isLoopbackHost("::1")).toBe(true);
+    expect(isLoopbackHost("0.0.0.0")).toBe(true);
     expect(isLoopbackHost("192.168.1.10")).toBe(false);
   });
 });
