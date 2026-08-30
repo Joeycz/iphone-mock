@@ -13,6 +13,7 @@ import type { ScreenDriver } from "../screen/types";
 import { VideoDriver } from "../screen/VideoDriver";
 import { StudioCamera } from "./camera/StudioCamera";
 import { CAMERA_PRESETS, type CameraPresetName } from "./camera/presets";
+import { RecordBar, RecordGlBridge } from "./hud/RecordBar";
 import { DrawingBufferHud, DrawingBufferProbe } from "./hud/StatsHud";
 import { ScreenSourcePanel } from "./hud/ScreenSourcePanel";
 
@@ -37,12 +38,14 @@ function StudioScene({
   poseStore,
   onScreenMesh,
   driverRef,
+  onGl,
 }: {
   preset: CameraPresetName;
   onDrawingBuffer: (width: number, height: number) => void;
   poseStore: PhonePoseStore;
   onScreenMesh: (mesh: THREE.Mesh) => void;
   driverRef: RefObject<ScreenDriver | null>;
+  onGl: (gl: THREE.WebGLRenderer) => void;
 }) {
   return (
     <>
@@ -52,6 +55,7 @@ function StudioScene({
       <StudioCamera preset={preset} />
       <ScreenTicker driverRef={driverRef} />
       <DrawingBufferProbe onSize={onDrawingBuffer} />
+      <RecordGlBridge onGl={onGl} />
     </>
   );
 }
@@ -65,6 +69,7 @@ export function StudioCanvas({ poseStore }: { poseStore: PhonePoseStore }) {
   const [buffer, setBuffer] = useState({ width: 0, height: 0 });
   const [cover, setCover] = useState(true);
   const [source, setSource] = useState("demo canvas");
+  const [gl, setGl] = useState<THREE.WebGLRenderer | null>(null);
   const screenRef = useRef<THREE.Mesh | null>(null);
   const driverRef = useRef<ScreenDriver | null>(null);
   const coverRef = useRef(cover);
@@ -72,6 +77,10 @@ export function StudioCanvas({ poseStore }: { poseStore: PhonePoseStore }) {
 
   const onDrawingBuffer = useCallback((width: number, height: number) => {
     setBuffer((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+  }, []);
+
+  const onGl = useCallback((renderer: THREE.WebGLRenderer) => {
+    setGl(renderer);
   }, []);
 
   const onScreenMesh = useCallback((mesh: THREE.Mesh) => {
@@ -156,10 +165,12 @@ export function StudioCanvas({ poseStore }: { poseStore: PhonePoseStore }) {
             poseStore={poseStore}
             onScreenMesh={onScreenMesh}
             driverRef={driverRef}
+            onGl={onGl}
           />
         </Canvas>
       </div>
       <DrawingBufferHud width={buffer.width} height={buffer.height} />
+      <RecordBar renderer={gl} />
       <ScreenSourcePanel
         cover={cover}
         source={source}
