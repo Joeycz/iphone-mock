@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { nanoid } from "nanoid";
 import { connectStudioSocket, type StudioConnection } from "../net/studioSocket";
 import type { RelativeMode } from "../pose/calibrate";
-import { createPhonePoseStore, ingestPose } from "../scene/usePhonePose";
+import { createPhonePoseStore, ingestPose } from "../scene/phonePoseStore";
 import { StudioCanvas } from "./StudioCanvas";
 import { PairingPanel } from "./hud/PairingPanel";
 import { PoseDebugPanel } from "./hud/PoseDebugPanel";

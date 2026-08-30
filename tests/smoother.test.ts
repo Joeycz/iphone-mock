@@ -18,6 +18,19 @@ describe("smoother", () => {
     let b = { ...Q_IDENTITY };
     for (let i = 0; i < 2 * n; i++) b = stepSlerp(b, target, 1 / 60, 1000 / 60, cfg);
     expect(angleBetween(a, b)).toBeLessThan(1e-3);
+    expect(angleBetween(a, target)).toBeLessThan(1e-2);
+    expect(angleBetween(b, target)).toBeLessThan(1e-2);
+  });
+
+  it("a small-gap step blends instead of snapping or holding", () => {
+    const display = { ...Q_IDENTITY };
+    const target = axisAngle(0, 1, 0, 0.2);
+    const out = stepSlerp(display, target, 1 / 60, 1000 / 60);
+    const orig = angleBetween(display, target);
+    expect(orig).toBeLessThan(DEFAULT_SMOOTHER.snapRad);
+    expect(angleBetween(out, display)).toBeGreaterThan(0);
+    expect(angleBetween(out, target)).toBeGreaterThan(0);
+    expect(angleBetween(out, target)).toBeLessThan(orig);
   });
 
   it("gap above snapGapMs snaps instead of trailing", () => {

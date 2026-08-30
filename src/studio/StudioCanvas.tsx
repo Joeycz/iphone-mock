@@ -2,7 +2,7 @@ import { Canvas } from "@react-three/fiber";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { PhoneRig } from "../scene/PhoneRig";
-import type { PhonePoseStore } from "../scene/usePhonePose";
+import type { PhonePoseStore } from "../scene/phonePoseStore";
 import { StudioLights } from "../scene/lights";
 import { StudioCamera } from "./camera/StudioCamera";
 import { CAMERA_PRESETS, type CameraPresetName } from "./camera/presets";

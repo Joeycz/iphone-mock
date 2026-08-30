@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import * as THREE from "three";
 import { ProceduralPhone } from "./ProceduralPhone";
-import { usePhonePose, type PhonePoseStore } from "./usePhonePose";
+import type { PhonePoseStore } from "./phonePoseStore";
+import { usePhonePose } from "./usePhonePose";
 
 function buildRig(): THREE.Group {
   const rig = new THREE.Group();

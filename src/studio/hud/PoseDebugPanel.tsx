@@ -8,7 +8,7 @@ import {
   noteSliderSample,
   worldQuat,
   type PhonePoseStore,
-} from "../../scene/usePhonePose";
+} from "../../scene/phonePoseStore";
 
 function fmt(n: number, digits = 1): string {
   return n.toFixed(digits);
@@ -38,11 +38,12 @@ export function PoseDebugPanel({
     if (axis === "alpha") store.sliderAlpha = value;
     else if (axis === "beta") store.sliderBeta = value;
     else store.sliderGamma = value;
-    if (!store.useSliders && store.hasLive) {
-      store.useSliders = true;
-      snapSource();
-    }
+    const takingOver = !store.useSliders && store.hasLive;
+    if (takingOver) store.useSliders = true;
     noteSliderSample(store);
+    // After first takeover lastSliderAt was 0, so noteSliderSample would write gap=0
+    // and wipe the snap. Stamp lastSliderAt first, then force snapGap for one frame.
+    if (takingOver) snapSource();
     bump();
   };
 
