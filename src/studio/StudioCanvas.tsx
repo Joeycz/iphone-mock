@@ -1,10 +1,18 @@
 import { Canvas } from "@react-three/fiber";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { PhoneRig } from "../scene/PhoneRig";
 import { StudioLights } from "../scene/lights";
+import { setScreenCover } from "../scene/ScreenMaterial";
+import { CanvasDriver } from "../screen/CanvasDriver";
+import { ColorDriver } from "../screen/ColorDriver";
+import { createDemoUi } from "../screen/demoUi";
+import { ImageDriver } from "../screen/ImageDriver";
+import type { ScreenDriver } from "../screen/types";
+import { VideoDriver } from "../screen/VideoDriver";
 import { StudioCamera } from "./camera/StudioCamera";
 import { CAMERA_PRESETS, type CameraPresetName } from "./camera/presets";
+import { ScreenSourcePanel } from "./hud/ScreenSourcePanel";
 import { DrawingBufferProbe, StatsHud } from "./hud/StatsHud";
 
 const W = 1920;
@@ -18,15 +26,17 @@ function stageScale(width: number, height: number): number {
 function StudioScene({
   preset,
   onDrawingBuffer,
+  onScreenMesh,
 }: {
   preset: CameraPresetName;
   onDrawingBuffer: (width: number, height: number) => void;
+  onScreenMesh: (mesh: THREE.Mesh) => void;
 }) {
   return (
     <>
       <color attach="background" args={["#12141a"]} />
       <StudioLights />
-      <PhoneRig />
+      <PhoneRig onScreenMesh={onScreenMesh} />
       <StudioCamera preset={preset} />
       <DrawingBufferProbe onSize={onDrawingBuffer} />
     </>
@@ -40,8 +50,49 @@ export function StudioCanvas() {
   );
   const [preset, setPreset] = useState<CameraPresetName>("front");
   const [buffer, setBuffer] = useState({ width: 0, height: 0 });
+  const [cover, setCover] = useState(true);
+  const [source, setSource] = useState("demo canvas");
+  const screenRef = useRef<THREE.Mesh | null>(null);
+  const driverRef = useRef<ScreenDriver | null>(null);
+  const coverRef = useRef(cover);
+  coverRef.current = cover;
+
   const onDrawingBuffer = useCallback((width: number, height: number) => {
     setBuffer((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+  }, []);
+
+  const onScreenMesh = useCallback((mesh: THREE.Mesh) => {
+    screenRef.current = mesh;
+    if (!driverRef.current) {
+      driverRef.current = new CanvasDriver(createDemoUi());
+    }
+    driverRef.current.attach(mesh);
+    setScreenCover(mesh, coverRef.current);
+  }, []);
+
+  const replaceDriver = useCallback((driver: ScreenDriver, label: string) => {
+    const mesh = screenRef.current;
+    const prev = driverRef.current;
+    prev?.detach();
+    driverRef.current = driver;
+    if (mesh) {
+      driver.attach(mesh);
+      setScreenCover(mesh, coverRef.current);
+    }
+    prev?.dispose();
+    setSource(label);
+  }, []);
+
+  useEffect(() => {
+    const mesh = screenRef.current;
+    if (mesh) setScreenCover(mesh, cover);
+  }, [cover]);
+
+  useEffect(() => {
+    return () => {
+      driverRef.current?.dispose();
+      driverRef.current = null;
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -86,10 +137,19 @@ export function StudioCanvas() {
             cam.updateProjectionMatrix();
           }}
         >
-          <StudioScene preset={preset} onDrawingBuffer={onDrawingBuffer} />
+          <StudioScene preset={preset} onDrawingBuffer={onDrawingBuffer} onScreenMesh={onScreenMesh} />
         </Canvas>
       </div>
       <StatsHud width={buffer.width} height={buffer.height} />
+      <ScreenSourcePanel
+        cover={cover}
+        source={source}
+        onCoverChange={setCover}
+        onImageFile={(file) => replaceDriver(new ImageDriver(file), file.name)}
+        onVideoFile={(file) => replaceDriver(new VideoDriver(file), file.name)}
+        onDemoCanvas={() => replaceDriver(new CanvasDriver(createDemoUi()), "demo canvas")}
+        onRedTest={() => replaceDriver(new ColorDriver("#ff0000"), "red test")}
+      />
       <div className="preset-bar">
         {CAMERA_PRESETS.map((p) => (
           <button

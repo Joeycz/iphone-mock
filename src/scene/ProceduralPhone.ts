@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { makeScreenMaterial } from "./ScreenMaterial";
 
 /** v1 is locked to `61`. 63 / 67 mm-class sizes are documented only. */
 export const PHONE_61 = {
@@ -158,10 +159,7 @@ export const ProceduralPhone = {
       roughness: 0.12,
       emissive: 0x222018,
     });
-    const screenMat = new THREE.MeshBasicMaterial({
-      color: 0x050506,
-      toneMapped: false,
-    });
+    const screenMat = makeScreenMaterial();
 
     const body = mesh(
       "Body",

@@ -1,0 +1,49 @@
+import * as THREE from "three";
+import { applyScreenTexture, writeContentAspect } from "../scene/ScreenMaterial";
+import type { ScreenDriver } from "./types";
+
+export class ImageDriver implements ScreenDriver {
+  private readonly url: string;
+  private mesh: THREE.Mesh | null = null;
+  private texture: THREE.Texture | null = null;
+  private image: HTMLImageElement | null = null;
+  private generation = 0;
+
+  constructor(file: File) {
+    this.url = URL.createObjectURL(file);
+  }
+
+  attach(mesh: THREE.Mesh): void {
+    this.detach();
+    this.mesh = mesh;
+    const generation = ++this.generation;
+    const image = new Image();
+    this.image = image;
+    image.onload = () => {
+      if (generation !== this.generation || this.mesh !== mesh) return;
+      const texture = new THREE.Texture(image);
+      this.texture?.dispose();
+      this.texture = texture;
+      applyScreenTexture(mesh, texture);
+      writeContentAspect(mesh, image.naturalWidth || image.width, image.naturalHeight || image.height);
+      texture.needsUpdate = true;
+    };
+    image.src = this.url;
+  }
+
+  detach(): void {
+    this.generation += 1;
+    this.mesh = null;
+    if (this.image) {
+      this.image.onload = null;
+      this.image = null;
+    }
+  }
+
+  dispose(): void {
+    this.detach();
+    this.texture?.dispose();
+    this.texture = null;
+    URL.revokeObjectURL(this.url);
+  }
+}

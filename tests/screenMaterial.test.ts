@@ -1,0 +1,165 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import {
+  applyScreenTexture,
+  makeScreenMaterial,
+  SCREEN_FRAG,
+  screenContentScale,
+  screenMappedUv,
+  SCREEN_UNIFORMS,
+  setScreenCover,
+} from "../src/scene/ScreenMaterial";
+import { PHONE_61, ProceduralPhone } from "../src/scene/ProceduralPhone";
+
+const SCREEN_ASPECT = 62.3 / 134.9;
+const CA_16_9 = 16 / 9;
+
+function walkFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const p = join(dir, entry.name);
+    return entry.isDirectory() ? walkFiles(p) : [p];
+  });
+}
+
+describe("cover/contain 16:9 vs 61 screen", () => {
+  it("cover crops left/right and maps y to the full content height", () => {
+    const scale = screenContentScale(CA_16_9, SCREEN_ASPECT, true);
+    expect(scale.x).toBeGreaterThan(1);
+    expect(scale.y).toBe(1);
+
+    const left = screenMappedUv({ x: 0, y: 0.5 }, scale);
+    const right = screenMappedUv({ x: 1, y: 0.5 }, scale);
+    expect(left.x).toBeGreaterThan(0);
+    expect(left.x).toBeLessThan(1);
+    expect(right.x).toBeGreaterThan(0);
+    expect(right.x).toBeLessThan(1);
+
+    expect(screenMappedUv({ x: 0.5, y: 0 }, scale).y).toBeCloseTo(0, 10);
+    expect(screenMappedUv({ x: 0.5, y: 1 }, scale).y).toBeCloseTo(1, 10);
+  });
+
+  it("contain letterboxes top/bottom and maps x to the full content width", () => {
+    const scale = screenContentScale(CA_16_9, SCREEN_ASPECT, false);
+    expect(scale.x).toBe(1);
+    expect(scale.y).toBeLessThan(1);
+
+    const bottom = screenMappedUv({ x: 0.5, y: 0 }, scale);
+    const top = screenMappedUv({ x: 0.5, y: 1 }, scale);
+    expect(bottom.y).not.toBeGreaterThanOrEqual(0);
+    expect(bottom.y).toBeLessThan(0);
+    expect(top.y).not.toBeLessThanOrEqual(1);
+    expect(top.y).toBeGreaterThan(1);
+
+    expect(screenMappedUv({ x: 0, y: 0.5 }, scale).x).toBeCloseTo(0, 10);
+    expect(screenMappedUv({ x: 1, y: 0.5 }, scale).x).toBeCloseTo(1, 10);
+  });
+
+  it("does not apply the cover factor as a reciprocal on the same axis for contain", () => {
+    const cover = screenContentScale(CA_16_9, SCREEN_ASPECT, true);
+    const contain = screenContentScale(CA_16_9, SCREEN_ASPECT, false);
+    expect(contain.x).toBe(1);
+    expect(contain.x).not.toBeCloseTo(1 / cover.x);
+    expect(contain.y).toBeCloseTo(SCREEN_ASPECT / CA_16_9, 10);
+    expect(contain.y).toBeCloseTo(1 / cover.x, 10);
+  });
+
+  it("keeps scale (1,1) when content aspect matches the screen", () => {
+    expect(screenContentScale(SCREEN_ASPECT, SCREEN_ASPECT, true)).toEqual({ x: 1, y: 1 });
+    expect(screenContentScale(SCREEN_ASPECT, SCREEN_ASPECT, false)).toEqual({ x: 1, y: 1 });
+  });
+});
+
+describe("ScreenMaterial", () => {
+  it("is ShaderMaterial with millimetre SDF and colorspace includes", () => {
+    const mat = makeScreenMaterial();
+    expect(mat).toBeInstanceOf(THREE.ShaderMaterial);
+    expect(mat).not.toBeInstanceOf(THREE.RawShaderMaterial);
+    expect(mat.toneMapped).toBe(false);
+    expect(mat.fragmentShader).toContain("#include <colorspace_pars_fragment>");
+    expect(mat.fragmentShader).toContain("#include <colorspace_fragment>");
+    expect(mat.fragmentShader).toContain("vec2 mm = (uv - 0.5) * uScreenSizeMm");
+    expect(mat.fragmentShader).toContain("vec2 suv = (uvC - 0.5) / scale + 0.5");
+    expect(SCREEN_FRAG).toMatch(/if \(uCover > 0\.5\) \{[\s\S]*scale\.x = ca \/ screenAspect;[\s\S]*scale\.y = screenAspect \/ ca;/);
+    expect(SCREEN_FRAG).toMatch(/\} else \{[\s\S]*scale\.y = screenAspect \/ ca;[\s\S]*scale\.x = ca \/ screenAspect;/);
+    expect(mat.uniforms.uScreenSizeMm.value.x).toBeCloseTo(SCREEN_UNIFORMS.uScreenSizeMm.value.x);
+    expect(mat.uniforms.uScreenSizeMm.value.y).toBeCloseTo(SCREEN_UNIFORMS.uScreenSizeMm.value.y);
+  });
+
+  it("applyScreenTexture locks color space, filtering, flipY, and width/height aspect", () => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), makeScreenMaterial());
+    const texture = new THREE.Texture();
+    texture.image = { width: 1920, height: 1080 };
+    applyScreenTexture(mesh, texture);
+
+    expect(texture.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(texture.generateMipmaps).toBe(false);
+    expect(texture.minFilter).toBe(THREE.LinearFilter);
+    expect(texture.magFilter).toBe(THREE.LinearFilter);
+    expect(texture.wrapS).toBe(THREE.ClampToEdgeWrapping);
+    expect(texture.wrapT).toBe(THREE.ClampToEdgeWrapping);
+    expect(texture.flipY).toBe(true);
+
+    const mat = mesh.material as THREE.ShaderMaterial;
+    expect(mat.uniforms.uMap.value).toBe(texture);
+    expect(mat.uniforms.uContentAspect.value).toBeCloseTo(1920 / 1080, 10);
+    expect(mat.toneMapped).toBe(false);
+
+    const videoTex = new THREE.Texture();
+    videoTex.image = { videoWidth: 1280, videoHeight: 720, width: 300, height: 150 };
+    applyScreenTexture(mesh, videoTex);
+    expect(mat.uniforms.uContentAspect.value).toBeCloseTo(1280 / 720, 10);
+
+    setScreenCover(mesh, false);
+    expect(mat.uniforms.uCover.value).toBe(0);
+    setScreenCover(mesh, true);
+    expect(mat.uniforms.uCover.value).toBe(1);
+  });
+});
+
+describe("procedural Screen mesh", () => {
+  it("uses the millimetre ShaderMaterial on the independent Screen plane", () => {
+    const group = ProceduralPhone.build();
+    const screen = group.getObjectByName("Screen") as THREE.Mesh;
+    expect(screen.material).toBeInstanceOf(THREE.ShaderMaterial);
+    expect(screen.material).not.toBeInstanceOf(THREE.RawShaderMaterial);
+    expect((screen.material as THREE.ShaderMaterial).toneMapped).toBe(false);
+    expect(screen.position.z).toBeCloseTo(PHONE_61.screenZ, 8);
+
+    const island = group.getObjectByName("Island") as THREE.Mesh;
+    expect(island.position.z - screen.position.z).toBeCloseTo(0.05e-3, 8);
+  });
+});
+
+describe("screen sources", () => {
+  it("does not import three from src/phone", () => {
+    const files = walkFiles(join(process.cwd(), "src/phone"));
+    for (const file of files) {
+      const src = readFileSync(file, "utf8");
+      expect(src).not.toMatch(/from\s+["']three["']/);
+      expect(src).not.toMatch(/from\s+["']@react-three\//);
+    }
+  });
+
+  it("does not use RawShaderMaterial, Basic+onBeforeCompile, or capture APIs", () => {
+    const files = walkFiles(join(process.cwd(), "src"));
+    for (const file of files) {
+      const src = readFileSync(file, "utf8");
+      expect(src, file).not.toMatch(/RawShaderMaterial/);
+      expect(src, file).not.toMatch(/onBeforeCompile/);
+      expect(src, file).not.toMatch(/getDisplayMedia/);
+    }
+    const materialSrc = readFileSync(join(process.cwd(), "src/scene/ScreenMaterial.ts"), "utf8");
+    expect(materialSrc).toMatch(/new THREE\.ShaderMaterial/);
+    expect(materialSrc).toMatch(/flipY = true/);
+  });
+
+  it("keeps demo UI free of iOS chrome overlays", () => {
+    const src = readFileSync(join(process.cwd(), "src/screen/demoUi.ts"), "utf8");
+    expect(src).not.toMatch(/Home Indicator/i);
+    expect(src).not.toMatch(/statusBar/i);
+    expect(src).not.toMatch(/safe-?area/i);
+    expect(src).not.toMatch(/battery|wifi|cellular/i);
+  });
+});
