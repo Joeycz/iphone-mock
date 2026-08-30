@@ -1,9 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { nanoid } from "nanoid";
-import { connectStudioSocket } from "../net/studioSocket";
+import { connectStudioSocket, type StudioConnection } from "../net/studioSocket";
+import type { RelativeMode } from "../pose/calibrate";
+import { createPhonePoseStore, ingestPose } from "../scene/usePhonePose";
 import { StudioCanvas } from "./StudioCanvas";
 import { PairingPanel } from "./hud/PairingPanel";
+import { PoseDebugPanel } from "./hud/PoseDebugPanel";
 import { StatsHud } from "./hud/StatsHud";
+
+function readStudioFlags(): { debug: boolean; relative: RelativeMode; invertGamma: boolean } {
+  if (typeof window === "undefined") {
+    return { debug: false, relative: "world", invertGamma: false };
+  }
+  const sp = new URLSearchParams(window.location.search);
+  return {
+    debug: sp.get("debug") === "1",
+    relative: sp.get("relative") === "body" ? "body" : "world",
+    invertGamma: sp.get("invertGamma") === "1",
+  };
+}
 
 function readStudioRoomId(): string {
   try {
@@ -33,6 +48,8 @@ export function StudioApp() {
   const [studioConnected, setStudioConnected] = useState(false);
   const [phoneConnected, setPhoneConnected] = useState(false);
   const [hud, setHud] = useState<PoseHud>(EMPTY_HUD);
+  const flags = useMemo(() => readStudioFlags(), []);
+  const poseStore = useMemo(() => createPhonePoseStore(flags), [flags]);
 
   const poseRef = useRef({
     alpha: 0,
@@ -52,12 +69,13 @@ export function StudioApp() {
   }, [roomId]);
 
   const reconnectRef = useRef<() => void>(() => {});
+  const connRef = useRef<StudioConnection | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     let gen = 0;
     let timer: number | undefined;
-    let conn: ReturnType<typeof connectStudioSocket> | null = null;
+    let conn: StudioConnection | null = null;
     let liveStatus = "disconnected";
     let allowIdleRetry = true;
 
@@ -96,6 +114,7 @@ export function StudioApp() {
           },
           onPose: (msg) => {
             const now = performance.now();
+            ingestPose(poseStore, msg, now);
             const p = poseRef.current;
             p.alpha = msg.alpha;
             p.beta = msg.beta;
@@ -117,6 +136,7 @@ export function StudioApp() {
         },
         force,
       );
+      connRef.current = conn;
     };
 
     reconnectRef.current = () => {
@@ -128,9 +148,10 @@ export function StudioApp() {
     return () => {
       cancelled = true;
       if (timer !== undefined) window.clearTimeout(timer);
+      connRef.current = null;
       conn?.close();
     };
-  }, [roomId]);
+  }, [poseStore, roomId]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -150,7 +171,8 @@ export function StudioApp() {
 
   return (
     <main style={{ fontFamily: "sans-serif", padding: 16, position: "relative", minHeight: "100vh" }}>
-      <StudioCanvas />
+      <StudioCanvas poseStore={poseStore} />
+      <PoseDebugPanel store={poseStore} onCalibrate={() => connRef.current?.sendCalibrate()} />
       <div style={{ position: "relative", zIndex: 2 }}>
       <h1>iphone-mock studio</h1>
       <PairingPanel roomId={roomId} />

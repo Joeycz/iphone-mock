@@ -1,6 +1,7 @@
+import { deviceToThreeQuat } from "../pose/deviceToQuat";
 import {
   PROTOCOL_VERSION,
-  Q_IDENTITY,
+  type CalibrateNotify,
   type ClientHello,
   type HelloOk,
   type HelloReject,
@@ -22,6 +23,7 @@ export type StudioHandlers = {
 export type StudioConnection = {
   close(): void;
   sendFakePose(): void;
+  sendCalibrate(): void;
 };
 
 export function connectStudioSocket(
@@ -117,9 +119,14 @@ export function connectStudioSocket(
         gamma: 0,
         orient: 0,
         absolute: false,
-        q: { ...Q_IDENTITY },
+        q: deviceToThreeQuat(0, 90, 0),
       };
       ws.send(JSON.stringify(pose));
+    },
+    sendCalibrate() {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      const msg: CalibrateNotify = { type: "calibrate", t: performance.now() };
+      ws.send(JSON.stringify(msg));
     },
   };
 }

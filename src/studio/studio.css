@@ -51,3 +51,59 @@ body,
   border-color: #8b8e92;
   background: #2a2d35;
 }
+
+.pose-debug {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 12;
+  width: 280px;
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #d7dbe2;
+  background: rgba(0, 0, 0, 0.72);
+  padding: 10px 12px;
+  border-radius: 8px;
+  pointer-events: auto;
+}
+
+.pose-debug__title {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.pose-debug__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.pose-debug__row input[type="range"] {
+  flex: 1;
+  min-width: 120px;
+}
+
+.pose-debug__btns button,
+.pose-debug__row button {
+  appearance: none;
+  border: 1px solid #3a3d45;
+  background: #2a2d35;
+  color: #e8eaee;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font: 11px/1.2 ui-sans-serif, system-ui, sans-serif;
+}
+
+.pose-debug__row button[aria-pressed="true"] {
+  border-color: #8b8e92;
+  background: #3d414c;
+}
+
+.pose-debug__hint {
+  margin: 8px 0 0;
+  color: #9aa1ad;
+}

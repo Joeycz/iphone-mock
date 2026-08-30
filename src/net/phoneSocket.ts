@@ -1,6 +1,6 @@
+import { deviceToThreeQuat } from "../pose/deviceToQuat";
 import {
   PROTOCOL_VERSION,
-  Q_IDENTITY,
   type CalibrateNotify,
   type ClientHello,
   type HelloOk,
@@ -34,7 +34,7 @@ export type PhoneConnection = {
   sendFakePose(): void;
 };
 
-/** PR 3: q is identity. PR 5 swaps in deviceToThreeQuat; orient stays a HUD field. */
+/** q = deviceToThreeQuat(α,β,γ). orient stays a HUD field and is not multiplied in. */
 export function buildPhonePose(seq: number, t: number, sample: PhonePoseSample): PoseMessage {
   return {
     type: "pose",
@@ -45,7 +45,7 @@ export function buildPhonePose(seq: number, t: number, sample: PhonePoseSample):
     gamma: sample.gamma,
     orient: sample.orient,
     absolute: sample.absolute,
-    q: { ...Q_IDENTITY },
+    q: deviceToThreeQuat(sample.alpha, sample.beta, sample.gamma),
   };
 }
 

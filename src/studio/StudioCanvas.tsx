@@ -2,6 +2,7 @@ import { Canvas } from "@react-three/fiber";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { PhoneRig } from "../scene/PhoneRig";
+import type { PhonePoseStore } from "../scene/usePhonePose";
 import { StudioLights } from "../scene/lights";
 import { StudioCamera } from "./camera/StudioCamera";
 import { CAMERA_PRESETS, type CameraPresetName } from "./camera/presets";
@@ -18,22 +19,24 @@ function stageScale(width: number, height: number): number {
 function StudioScene({
   preset,
   onDrawingBuffer,
+  poseStore,
 }: {
   preset: CameraPresetName;
   onDrawingBuffer: (width: number, height: number) => void;
+  poseStore: PhonePoseStore;
 }) {
   return (
     <>
       <color attach="background" args={["#12141a"]} />
       <StudioLights />
-      <PhoneRig />
+      <PhoneRig store={poseStore} />
       <StudioCamera preset={preset} />
       <DrawingBufferProbe onSize={onDrawingBuffer} />
     </>
   );
 }
 
-export function StudioCanvas() {
+export function StudioCanvas({ poseStore }: { poseStore: PhonePoseStore }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(() =>
     typeof window === "undefined" ? 1 : stageScale(window.innerWidth, window.innerHeight),
@@ -86,7 +89,7 @@ export function StudioCanvas() {
             cam.updateProjectionMatrix();
           }}
         >
-          <StudioScene preset={preset} onDrawingBuffer={onDrawingBuffer} />
+          <StudioScene preset={preset} onDrawingBuffer={onDrawingBuffer} poseStore={poseStore} />
         </Canvas>
       </div>
       <DrawingBufferHud width={buffer.width} height={buffer.height} />
