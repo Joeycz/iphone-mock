@@ -1,7 +1,9 @@
 import http from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  formatOsascriptError,
   iphoneMirrorMiddleware,
+  OSASCRIPT_MIRROR_ARGS,
   setOpenIphoneMirrorForTests,
   studioHelperAllowed,
 } from "../src/server/iphoneMirror.ts";
@@ -40,6 +42,32 @@ afterEach(async () => {
   setOpenIphoneMirrorForTests(null);
   vi.restoreAllMocks();
   await Promise.all(servers.splice(0).map((s) => new Promise<void>((r) => s.close(() => r()))));
+});
+
+describe("osascript args", () => {
+  it("passes one statement per -e so AppleScript is not flattened", () => {
+    const flags = OSASCRIPT_MIRROR_ARGS.filter((_, i) => i % 2 === 0);
+    const lines = OSASCRIPT_MIRROR_ARGS.filter((_, i) => i % 2 === 1);
+    expect(flags.every((f) => f === "-e")).toBe(true);
+    expect(lines.length).toBeGreaterThan(3);
+    expect(lines.some((line) => line.includes("\n"))).toBe(false);
+    expect(lines.join(" ")).toMatch(/new movie recording/);
+  });
+
+  it("maps TCC -1743 to a privacy settings hint", () => {
+    expect(formatOsascriptError({ stderr: "execution error: Not authorised (-1743)", message: "Command failed" })).toMatch(
+      /自动化/,
+    );
+  });
+
+  it("prefers AppleScript stderr over Node's flattened Command failed line", () => {
+    expect(
+      formatOsascriptError({
+        stderr: "0:73: execution error: Expected end of line, etc. but found identifier. (-2741)",
+        message: 'Command failed: osascript -e tell application "QuickTime Player" activate new movie recording end tell',
+      }),
+    ).toMatch(/-2741/);
+  });
 });
 
 describe("studioHelperAllowed", () => {

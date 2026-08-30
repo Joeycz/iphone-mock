@@ -112,6 +112,9 @@ Android 用 scrcpy 开镜像窗口，跳过 QuickTime，直接从第 5 步采集
 **机模朝向反了 / 一开场趴着**  
 先点校准。左右反了用调试面板的 `invertGamma`，不要给模型 `scale.x = -1`。
 
+**点「打开 QuickTime 镜像」失败 / 报 osascript**  
+`osascript` 需要系统允许终端控制 QuickTime：打开 **系统设置 → 隐私与安全性 → 自动化**，勾选终端（或 Cursor）→ QuickTime Player。也可以自己打开 QuickTime Player → **文件 → 新建影片录制**，再点红色按钮旁下拉选 iPhone。
+
 **片子 QuickTime 打不开**  
 当前浏览器若没录成 `mp4/avc1`，会回退 WebM，用 Chrome 或 VLC 打开。
 

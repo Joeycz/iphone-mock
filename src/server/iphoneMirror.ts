@@ -5,24 +5,54 @@ import { originAllowed } from "../protocol/messages.ts";
 
 const execFileAsync = promisify(execFile);
 
-const SCRIPT = `
-tell application "QuickTime Player"
-  activate
-  new movie recording
-end tell
-`;
+/** One AppleScript statement per `-e`; a single multiline `-e` is flattened and fails. */
+export const OSASCRIPT_MIRROR_ARGS = [
+  "-e",
+  'tell application "QuickTime Player"',
+  "-e",
+  "activate",
+  "-e",
+  "try",
+  "-e",
+  "new movie recording",
+  "-e",
+  "end try",
+  "-e",
+  "end tell",
+];
 
 export type MirrorResult = { ok: true } | { ok: false; error: string };
+
+export function formatOsascriptError(err: unknown): string {
+  const e = err as { stderr?: string | Buffer; message?: string };
+  const stderr = (typeof e.stderr === "string" ? e.stderr : e.stderr?.toString?.() ?? "").trim();
+  const text = `${stderr}\n${e.message ?? ""}`;
+  if (/-1743/.test(text) || /not authorised|not authorized/i.test(text)) {
+    return "系统拦截了自动化。打开「系统设置 → 隐私与安全性 → 自动化」，允许终端（或 Cursor）控制 QuickTime Player，然后重试。";
+  }
+  if (stderr) return stderr.replace(/\s+/g, " ");
+  if (typeof e.message === "string" && e.message) return e.message;
+  return String(err);
+}
 
 async function defaultOpenIphoneMirror(): Promise<MirrorResult> {
   if (process.platform !== "darwin") {
     return { ok: false, error: "QuickTime iPhone 镜像只在 macOS 上可用" };
   }
   try {
-    await execFileAsync("osascript", ["-e", SCRIPT], { timeout: 12_000 });
+    await execFileAsync("osascript", OSASCRIPT_MIRROR_ARGS, { timeout: 12_000 });
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    try {
+      await execFileAsync("open", ["-a", "QuickTime Player"], { timeout: 8_000 });
+    } catch {
+      /* still report the osascript error below */
+    }
+    const detail = formatOsascriptError(err);
+    return {
+      ok: false,
+      error: `${detail} 也可手动：打开 QuickTime Player → 文件 → 新建影片录制，点红色按钮旁下拉选 iPhone。`,
+    };
   }
 }
 
