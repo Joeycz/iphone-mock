@@ -1,0 +1,238 @@
+import { useEffect, useRef, useState } from "react";
+import { connectPhoneSocket } from "../net/phoneSocket";
+import { drawPoseGlyph, POSE_GLYPH_CSS, sizePoseGlyphCanvas } from "./PoseGlyph";
+import {
+  createEulerGate,
+  isFiniteEuler,
+  markEulerSent,
+  shouldSendEuler,
+  startOrientationPump,
+  type EulerGate,
+} from "./orientationPump";
+import { requestOrientationPermission } from "./permission";
+
+function readPhoneRoomId(): string {
+  return new URLSearchParams(location.search).get("room") ?? "";
+}
+
+type Perm = "idle" | "granted" | "denied" | "unsupported";
+
+export function CompanionApp() {
+  const roomId = readPhoneRoomId();
+  const [perm, setPerm] = useState<Perm>("idle");
+  const [status, setStatus] = useState("disconnected");
+  const [studioConnected, setStudioConnected] = useState(false);
+  const [phoneConnected, setPhoneConnected] = useState(false);
+  const [aligned, setAligned] = useState(false);
+  const [hud, setHud] = useState({
+    alpha: null as number | null,
+    beta: null as number | null,
+    gamma: null as number | null,
+    orient: null as number | null,
+    poseHz: 0,
+  });
+  const [holdPortrait, setHoldPortrait] = useState(false);
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const gateRef = useRef<EulerGate | null>(null);
+  const poseRef = useRef({
+    alpha: 0,
+    beta: 0,
+    gamma: 0,
+    orient: 0,
+    has: false,
+    times: [] as number[],
+  });
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
+  const alignedTimer = useRef<number | undefined>(undefined);
+
+  const enableMotion = async () => {
+    const result = await requestOrientationPermission();
+    setPerm(result);
+    if (result === "granted") {
+      try {
+        const orientation = screen.orientation as
+          | (ScreenOrientation & { lock?: (type: string) => Promise<void> })
+          | null
+          | undefined;
+        await orientation?.lock?.("portrait");
+      } catch {
+        setHoldPortrait(true);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (perm !== "granted" || !roomId) return;
+    const conn = connectPhoneSocket(
+      roomId,
+      {
+        onHelloOk: (msg) => {
+          setStatus("hello_ok");
+          setStudioConnected(msg.studioConnected);
+          setPhoneConnected(msg.phoneConnected);
+        },
+        onHelloReject: (msg) => {
+          setStatus(`reject:${msg.reason}`);
+          setPhoneConnected(false);
+        },
+        onRoom: (msg) => {
+          setStudioConnected(msg.studioConnected);
+          setPhoneConnected(msg.phoneConnected);
+        },
+        onCalibrate: () => {
+          setAligned(true);
+          if (alignedTimer.current !== undefined) window.clearTimeout(alignedTimer.current);
+          alignedTimer.current = window.setTimeout(() => setAligned(false), 1200);
+        },
+        onClose: () => {
+          setStatus((s) => (s.startsWith("reject:") ? s : "disconnected"));
+          setStudioConnected(false);
+          setPhoneConnected(false);
+        },
+      },
+      true, // refresh / StrictMode remount must reclaim the single phone slot
+    );
+    gateRef.current = createEulerGate(performance.now());
+
+    const canvas = canvasRef.current;
+    if (canvas) sizePoseGlyphCanvas(canvas);
+
+    const stopPump = startOrientationPump((event, orient) => {
+      const alpha = event.alpha;
+      const beta = event.beta;
+      const gamma = event.gamma;
+      if (alpha === null || beta === null || gamma === null) return;
+      if (!isFiniteEuler(alpha, beta, gamma)) return;
+
+      const ctx = canvasRef.current?.getContext("2d");
+      if (ctx) drawPoseGlyph(ctx, { beta, gamma });
+
+      const p = poseRef.current;
+      p.alpha = alpha;
+      p.beta = beta;
+      p.gamma = gamma;
+      p.orient = orient;
+      p.has = true;
+
+      const gate = gateRef.current;
+      const now = performance.now();
+      if (!gate) return;
+      const absolute = event.absolute === true;
+      if (!shouldSendEuler(gate, now, alpha, beta, gamma, absolute)) return;
+      if (!conn.sendPose({ alpha, beta, gamma, orient, absolute })) return;
+      markEulerSent(gate, now, alpha, beta, gamma);
+      p.times.push(now);
+      while (p.times.length && p.times[0]! < now - 1000) p.times.shift();
+    });
+
+    return () => {
+      stopPump();
+      conn.close();
+      if (alignedTimer.current !== undefined) window.clearTimeout(alignedTimer.current);
+    };
+  }, [perm, roomId]);
+
+  useEffect(() => {
+    if (perm !== "granted") return;
+    let cancelled = false;
+
+    const requestLock = async () => {
+      try {
+        const sentinel = await navigator.wakeLock?.request("screen");
+        if (!sentinel) return;
+        if (cancelled) {
+          void sentinel.release();
+          return;
+        }
+        wakeLockRef.current = sentinel;
+      } catch {
+        /* unsupported / not allowed */
+      }
+    };
+
+    void requestLock();
+    const onVis = () => {
+      if (document.visibilityState === "visible") void requestLock();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVis);
+      const lock = wakeLockRef.current;
+      wakeLockRef.current = null;
+      if (lock) void lock.release();
+    };
+  }, [perm]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const p = poseRef.current;
+      const now = performance.now();
+      while (p.times.length && p.times[0]! < now - 1000) p.times.shift();
+      setHud({
+        alpha: p.has ? p.alpha : null,
+        beta: p.has ? p.beta : null,
+        gamma: p.has ? p.gamma : null,
+        orient: p.has ? p.orient : null,
+        poseHz: p.times.length,
+      });
+    }, 250);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const fmt = (n: number | null) => (n === null ? "—" : n.toFixed(1));
+
+  return (
+    <main style={{ padding: 16, maxWidth: 480, boxSizing: "border-box" }}>
+      <h1 style={{ fontSize: 20 }}>iphone-mock 伴侣</h1>
+      {!roomId ? <p>缺少 room 参数，请从棚页扫码。</p> : null}
+
+      {perm === "idle" || perm === "denied" || perm === "unsupported" ? (
+        <p>
+          <button
+            type="button"
+            onClick={() => void enableMotion()}
+            disabled={!roomId}
+            style={{
+              fontSize: 20,
+              padding: "16px 18px",
+              width: "100%",
+              borderRadius: 12,
+              border: "none",
+              background: "#f2f2f7",
+              color: "#111",
+              fontWeight: 600,
+            }}
+          >
+            启用运动传感器
+          </button>
+        </p>
+      ) : null}
+
+      {perm === "denied" ? (
+        <p>权限被拒。请到「设置 → Safari → 运动与方向访问」打开，或重装描述文件后再试。系统不会再次弹窗。</p>
+      ) : null}
+      {perm === "unsupported" ? <p>此浏览器不支持 DeviceOrientationEvent。</p> : null}
+      {holdPortrait ? <p>请竖持手机。横屏时 orient 只显示在 HUD，不进入姿态。</p> : null}
+
+      <canvas
+        ref={canvasRef}
+        width={POSE_GLYPH_CSS}
+        height={POSE_GLYPH_CSS}
+        style={{ width: POSE_GLYPH_CSS, height: POSE_GLYPH_CSS, display: "block", margin: "12px 0" }}
+      />
+
+      <p>studioConnected {String(studioConnected)}</p>
+      <p>phoneConnected {String(phoneConnected)}</p>
+      <p>{studioConnected ? "正在发送" : "棚未连接"}</p>
+      <p>status {status}</p>
+      {aligned ? <p>已对齐</p> : null}
+      <p>
+        α {fmt(hud.alpha)}　β {fmt(hud.beta)}　γ {fmt(hud.gamma)}　orient {fmt(hud.orient)}　Hz{" "}
+        {hud.poseHz.toFixed(0)}
+      </p>
+      <p>请按你想要的起始握持拿好，回到电脑点校准。</p>
+    </main>
+  );
+}

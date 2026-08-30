@@ -1,12 +1,41 @@
+import fs from "node:fs";
 import http from "node:http";
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import path from "node:path";
 import type { Duplex } from "node:stream";
+import { fileURLToPath } from "node:url";
 import type { Plugin, PreviewServer, ViteDevServer } from "vite";
 import { WebSocketServer } from "ws";
 import { RoomRegistry } from "../pairing/room.ts";
 import { originAllowed } from "../protocol/messages.ts";
 
-const CA_PORT = 5174;
+export const CA_PORT = 5174;
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const DEFAULT_CER_PATH = path.join(ROOT_DIR, ".certs", "mkcert-rootCA.cer");
+const LAN_JSON_PATH = path.join(ROOT_DIR, ".certs", "lan.json");
+
+// iOS Profile Downloaded needs this page on HTTP — the HTTPS cert is untrusted until the CA is installed.
+const CA_HTML = `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>安装 iphone-mock 开发证书</title>
+</head>
+<body>
+  <h1>安装开发证书</h1>
+  <ol>
+    <li>点下面的链接，下载 <code>mkcert-rootCA.cer</code>。</li>
+    <li>iPhone：设置 → 已下载描述文件 → 安装。</li>
+    <li>设置 → 通用 → 关于本机 → 证书信任设置 → 打开<strong>完全信任</strong>。</li>
+    <li>回到电脑，扫棚页上的 HTTPS 伴侣二维码（不是本页）。</li>
+  </ol>
+  <p><a href="/mkcert-rootCA.cer">下载 mkcert-rootCA.cer</a></p>
+  <p>仅供本机开发。用完请删除该描述文件。</p>
+</body>
+</html>
+`;
 
 type UpgradeListener = (req: IncomingMessage, socket: Duplex, head: Buffer) => void;
 
@@ -28,8 +57,8 @@ export function attachUpgrade(httpServer: HttpUpgradeServer, wss: WebSocketServe
   const previous = httpServer.listeners("upgrade").slice() as UpgradeListener[];
   httpServer.removeAllListeners("upgrade");
   httpServer.on("upgrade", (req, socket, head) => {
-    const path = req.url?.split("?")[0];
-    if (path === "/ws") {
+    const urlPath = req.url?.split("?")[0];
+    if (urlPath === "/ws") {
       const origin = header(req.headers.origin);
       const host = header(req.headers.host) ?? "";
       if (!originAllowed(origin, host)) {
@@ -58,17 +87,85 @@ export function makeWss(server?: SignalHost): WebSocketServer {
   return wss;
 }
 
+export function handleCaRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  cerPath = DEFAULT_CER_PATH,
+): void {
+  const urlPath = (req.url ?? "/").split("?")[0] ?? "/";
+  if (urlPath === "/mkcert-rootCA.cer") {
+    let body: Buffer;
+    try {
+      body = fs.readFileSync(cerPath);
+    } catch {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("mkcert-rootCA.cer missing. Run npm run certs.\n");
+      return;
+    }
+    // application/x-x509-ca-cert + .cer name: iOS "Profile Downloaded", not Files octet-stream.
+    res.writeHead(200, {
+      "Content-Type": "application/x-x509-ca-cert",
+      "Content-Disposition": 'attachment; filename="mkcert-rootCA.cer"',
+      "Content-Length": body.length,
+      "Cache-Control": "no-store",
+    });
+    res.end(body);
+    return;
+  }
+  if (urlPath === "/" || urlPath === "") {
+    const body = Buffer.from(CA_HTML, "utf8");
+    res.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Length": body.length,
+    });
+    res.end(body);
+    return;
+  }
+  res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end("Not found\n");
+}
+
+export function sendLanJson(res: ServerResponse): void {
+  let body: string;
+  try {
+    body = fs.readFileSync(LAN_JSON_PATH, "utf8");
+  } catch {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("lan.json missing. Run npm run certs.\n");
+    return;
+  }
+  const buf = Buffer.from(body, "utf8");
+  res.writeHead(200, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Content-Length": buf.length,
+  });
+  res.end(buf);
+}
+
+export function lanJsonMiddleware(
+  req: IncomingMessage,
+  res: ServerResponse,
+  next: () => void,
+): void {
+  if (req.url?.split("?")[0] !== "/__iphone-mock/lan.json") {
+    next();
+    return;
+  }
+  sendLanJson(res);
+}
+
 let caServer: http.Server | undefined;
 
 export function startCaServer(): void {
   if (caServer) return;
-  const server = http.createServer((_req, res) => {
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("CA certificate download is not implemented yet.\n");
+  const server = http.createServer((req, res) => {
+    handleCaRequest(req, res);
   });
   server.on("error", (err) => {
-    console.error("[ca-placeholder]", err);
+    console.error("[ca]", err);
   });
+  // HTTP, not HTTPS: iPhone must fetch the CA before it can trust :5173.
   server.listen(CA_PORT);
   caServer = server;
 }
@@ -79,8 +176,9 @@ export function stopCaServer(): void {
   if (server?.listening) server.close();
 }
 
-function hookSignal(server: SignalHost): () => void {
+function hookSignal(server: ViteDevServer | PreviewServer): () => void {
   startCaServer();
+  server.middlewares.use(lanJsonMiddleware);
   const httpServer = server.httpServer as HttpUpgradeServer | null | undefined;
   if (!httpServer) {
     throw new Error("iphone-mock-signal requires a native HTTP server (middlewareMode is unsupported)");

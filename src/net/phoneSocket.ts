@@ -20,8 +20,17 @@ export type PhoneHandlers = {
   onClose?: () => void;
 };
 
+export type PhonePoseSample = {
+  alpha: number;
+  beta: number;
+  gamma: number;
+  orient: number;
+  absolute: boolean;
+};
+
 export type PhoneConnection = {
   close(): void;
+  sendPose(sample: PhonePoseSample): boolean;
   sendFakePose(): void;
 };
 
@@ -98,6 +107,25 @@ export function connectPhoneSocket(
   ws.addEventListener("message", onMessage);
   ws.addEventListener("close", onClose);
 
+  const sendPose = (sample: PhonePoseSample): boolean => {
+    if (ws.readyState !== WebSocket.OPEN) return false;
+    seq = (seq + 1) >>> 0;
+    const pose: PoseMessage = {
+      type: "pose",
+      seq,
+      t: performance.now(),
+      alpha: sample.alpha,
+      beta: sample.beta,
+      gamma: sample.gamma,
+      orient: sample.orient,
+      absolute: sample.absolute,
+      // PR 5 replaces this with deviceToThreeQuat; protocol field must exist now.
+      q: { ...Q_IDENTITY },
+    };
+    ws.send(JSON.stringify(pose));
+    return true;
+  };
+
   return {
     close() {
       stopPing();
@@ -106,21 +134,9 @@ export function connectPhoneSocket(
       ws.removeEventListener("close", onClose);
       if (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN) ws.close();
     },
+    sendPose,
     sendFakePose() {
-      if (ws.readyState !== WebSocket.OPEN) return;
-      seq += 1;
-      const pose: PoseMessage = {
-        type: "pose",
-        seq,
-        t: performance.now(),
-        alpha: 0,
-        beta: 90,
-        gamma: 0,
-        orient: 0,
-        absolute: false,
-        q: { ...Q_IDENTITY },
-      };
-      ws.send(JSON.stringify(pose));
+      sendPose({ alpha: 0, beta: 90, gamma: 0, orient: 0, absolute: false });
     },
   };
 }

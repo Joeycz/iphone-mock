@@ -2,7 +2,7 @@ import fs from "node:fs";
 import https from "node:https";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { attachUpgrade, makeWss, startCaServer } from "../src/server/wsPlugin.ts";
+import { attachUpgrade, makeWss, sendLanJson, startCaServer } from "../src/server/wsPlugin.ts";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = path.join(rootDir, "dist");
@@ -51,6 +51,11 @@ function resolveSafe(urlPath) {
 const server = https.createServer(
   { cert: fs.readFileSync(certPath), key: fs.readFileSync(keyPath) },
   (req, res) => {
+    const urlPath = (req.url || "/").split("?")[0];
+    if (urlPath === "/__iphone-mock/lan.json") {
+      sendLanJson(res);
+      return;
+    }
     const filePath = resolveSafe(req.url || "/");
     if (!filePath) {
       res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
@@ -90,5 +95,5 @@ server.on("error", (err) => {
 
 server.listen(5173, "0.0.0.0", () => {
   console.log("https://0.0.0.0:5173  (signaling /ws)");
-  console.log("http://0.0.0.0:5174   (CA placeholder)");
+  console.log("http://0.0.0.0:5174   (CA .cer)");
 });
