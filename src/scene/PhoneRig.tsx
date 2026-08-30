@@ -1,5 +1,6 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import type { Mesh } from "three";
 import { ProceduralPhone } from "./ProceduralPhone";
 import type { PhonePoseStore } from "./phonePoseStore";
 import { usePhonePose } from "./usePhonePose";
@@ -15,8 +16,22 @@ function buildRig(): THREE.Group {
   return rig;
 }
 
-export function PhoneRig({ store }: { store: PhonePoseStore }) {
+export function PhoneRig({
+  store,
+  onScreenMesh,
+}: {
+  store: PhonePoseStore;
+  onScreenMesh?: (mesh: Mesh) => void;
+}) {
   const group = useMemo(() => buildRig(), []);
+  const onScreenMeshRef = useRef(onScreenMesh);
+  onScreenMeshRef.current = onScreenMesh;
   usePhonePose(group, store);
+
+  useLayoutEffect(() => {
+    const screen = group.getObjectByName("Screen") as Mesh;
+    onScreenMeshRef.current?.(screen);
+  }, [group]);
+
   return <primitive object={group} />;
 }

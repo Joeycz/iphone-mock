@@ -18,6 +18,8 @@ describe("ProceduralPhone", () => {
 
     const screen = group.getObjectByName("Screen") as THREE.Mesh;
     expect(screen).toBeTruthy();
+    expect(screen.material).toBeInstanceOf(THREE.ShaderMaterial);
+    expect((screen.material as THREE.ShaderMaterial).toneMapped).toBe(false);
     expect(screen.position.z).toBeCloseTo(PHONE_61.screenZ, 8);
     expect(screen.geometry.type).toBe("PlaneGeometry");
     const params = (screen.geometry as THREE.PlaneGeometry).parameters;
@@ -32,6 +34,7 @@ describe("ProceduralPhone", () => {
 
     const island = group.getObjectByName("Island") as THREE.Mesh;
     expect(island.position.z).toBeCloseTo(PHONE_61.islandZ, 8);
+    expect(island.position.z - screen.position.z).toBeCloseTo(0.05e-3, 8);
     island.geometry.computeBoundingBox();
     const islandTopGap =
       PHONE_61.screenH / 2 - (island.position.y + island.geometry.boundingBox!.max.y);
