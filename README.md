@@ -59,17 +59,25 @@ Chrome 打开控制台打印的 LAN 地址，例如 `https://192.168.x.x:5173/`�
 
 ## 演示手机上的任意页面
 
-伴侣页**不能**采集 iPhone 整机屏幕（Safari 没有 `getDisplayMedia`）。要让 3D 手机显示你正在用的任意 App / 网页，走 USB 镜像：
+画面和姿态是两条独立通道。打开 QuickTime **不会**自动贴到 3D 屏幕；Safari 伴侣页一离开前台，姿态也会停。
+
+### 画面（USB + QuickTime）
+
+伴侣页采不到 iPhone 整机屏幕（Safari 没有 `getDisplayMedia`）。任意 App / 网页走 USB 镜像：
 
 1. Lightning / USB-C 连接 iPhone，点「信任这台电脑」
 2. 棚右侧点 **打开 QuickTime 镜像**（或终端 `npm run mirror`）
 3. QuickTime 影片录制窗口：点红色按钮**旁边的下拉**，选你的 **iPhone**（不要选 FaceTime 摄像头）
-4. 解锁手机，打开任意页面
+4. 确认 QuickTime 里已经是手机画面，不是你的脸
 5. 棚里点 **采集到 3D 屏幕**，Chrome 弹出选择器时选 **QuickTime Player 那个窗口**，不要选整个显示器
 6. 若画面带窗口边框，用 `uvRect` 裁掉
-7. 伴侣页保持打开并已校准，3D 机模才会跟着转
 
 Android 用 scrcpy 开镜像窗口，跳过 QuickTime，直接从第 5 步采集该窗口。
+
+### 姿态（3D 机模跟着转）
+
+- **只看网页**：扫码打开 Safari 伴侣页，点「启用运动传感器」，**必须把该页留在前台**。一切走别的 App / 回主屏 / 锁屏，iOS 会停掉传感器。
+- **任意 App**：用 Xcode 打开 [`ios/Companion`](ios/Companion/README.md)，装到 iPhone，把伴侣 URL 贴进去连接。连上后可以切到微信等任意页面。不要从多任务上滑关掉它。最后在棚里点 **校准**。
 
 ## 摄影棚里能做什么
 
@@ -95,6 +103,8 @@ Android 用 scrcpy 开镜像窗口，跳过 QuickTime，直接从第 5 步采集
 | `npm run build` | 生产构建（不需要 mkcert） |
 | `npm run preview` | 预览构建结果，同样挂信令 |
 | `npm run serve` | `dist/` + HTTPS + WS，无 HMR |
+
+原生伴侣（任意 App 时的姿态）：Xcode 打开 `ios/Companion`，见 [ios/Companion/README.md](ios/Companion/README.md)。
 
 换了 Wi-Fi 或 IP 变了：再跑一次 `npm run certs`，硬刷新棚页面，必要时重装 CA。
 

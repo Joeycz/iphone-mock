@@ -62,7 +62,15 @@ function StudioScene({
   );
 }
 
-export function StudioCanvas({ poseStore }: { poseStore: PhonePoseStore }) {
+export function StudioCanvas({
+  poseStore,
+  phoneConnected,
+  poseHz,
+}: {
+  poseStore: PhonePoseStore;
+  phoneConnected: boolean;
+  poseHz: number;
+}) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(() =>
     typeof window === "undefined" ? 1 : stageScale(window.innerWidth, window.innerHeight),
@@ -217,6 +225,8 @@ export function StudioCanvas({ poseStore }: { poseStore: PhonePoseStore }) {
         captureError={captureError}
         avDelayMs={avDelayMs}
         uvRect={uvRect}
+        phoneConnected={phoneConnected}
+        poseHz={poseHz}
         onCoverChange={setCover}
         onImageFile={(file) => replaceDriver(new ImageDriver(file), file.name)}
         onVideoFile={(file) => replaceDriver(new VideoDriver(file), file.name)}

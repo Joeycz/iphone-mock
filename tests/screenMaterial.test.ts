@@ -223,6 +223,8 @@ describe("screen sources", () => {
     const panel = readFileSync(join(process.cwd(), "src/studio/hud/ScreenSourcePanel.tsx"), "utf8");
     expect(panel).toMatch(/打开 QuickTime 镜像/);
     expect(panel).toMatch(/采集到 3D 屏幕/);
+    expect(panel).toMatch(/不会自动上屏/);
+    expect(panel).toMatch(/ios\/Companion/);
     expect(panel).toMatch(/__iphone-mock\/open-iphone-mirror/);
     expect(panel).toMatch(/u0/);
     expect(panel).toMatch(/v0/);

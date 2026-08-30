@@ -201,12 +201,25 @@ export function PairingPanel({ roomId }: { roomId: string }) {
             <canvas ref={phoneQrRef} width={192} height={192} style={{ width: 192, height: 192 }} />
             <p>
               <code style={{ wordBreak: "break-all" }}>{urls.phone}</code>
+              <button
+                type="button"
+                style={{ marginLeft: 8 }}
+                onClick={() => {
+                  if (urls.phone) void navigator.clipboard.writeText(urls.phone);
+                }}
+              >
+                复制
+              </button>
             </p>
           </>
         ) : (
           <p>没有可用的局域网地址，无法生成二维码（不会回退到 localhost）。</p>
         )}
         <p>Safari 打开后点「启用运动传感器」。请按你想要的起始握持拿好，回到电脑点校准。</p>
+        <p>
+          Safari 一离开前台姿态就会停。要边用任意 App 边转 3D：Xcode 打开{" "}
+          <code>ios/Companion</code>，装到 iPhone，把上面这条 URL 贴进原生伴侣再连接。
+        </p>
       </div>
 
       <details>

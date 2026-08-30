@@ -319,6 +319,11 @@ export function CompanionApp() {
 
       {granted ? (
         <>
+          <p style={{ background: "#fff3cd", color: "#3b2f00", padding: 12, borderRadius: 10, fontSize: 14 }}>
+            本页必须留在前台。一切走别的 App、回主屏或锁屏，iOS 会停掉运动传感器，3D
+            机模就不再跟手。要演示微信等任意页面：用 Xcode 把 <code>ios/Companion</code>{" "}
+            装到这台 iPhone，粘贴本页地址，连上后再切走。
+          </p>
           {holdPortrait ? <p>请竖持手机。横屏时 orient 只显示在 HUD，不进入姿态。</p> : null}
           <canvas
             ref={canvasRef}

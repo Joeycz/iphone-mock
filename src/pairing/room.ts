@@ -2,7 +2,7 @@ import type { IncomingMessage } from "node:http";
 import type { RawData, WebSocket } from "ws";
 import {
   decodeClientMessage,
-  originAllowed,
+  wsClientAllowed,
   type CalibrateNotify,
   type ClientHello,
   type PoseMessage,
@@ -80,7 +80,7 @@ export class RoomRegistry {
   handleConnection(ws: WebSocket, req: IncomingMessage): void {
     const origin = header(req.headers.origin);
     const host = header(req.headers.host) ?? "";
-    if (!originAllowed(origin, host)) {
+    if (!wsClientAllowed(origin, host)) {
       ws.close();
       return;
     }

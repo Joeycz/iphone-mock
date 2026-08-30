@@ -6,6 +6,7 @@ import {
   Q_IDENTITY,
   decodeClientMessage,
   originAllowed,
+  wsClientAllowed,
   type Role,
 } from "../src/protocol/messages.ts";
 import { attachUpgrade, makeWss } from "../src/server/wsPlugin.ts";
@@ -170,6 +171,17 @@ describe("originAllowed", () => {
   });
 });
 
+describe("wsClientAllowed", () => {
+  it("allows missing Origin for native iOS / CLI", () => {
+    expect(wsClientAllowed(undefined, "192.168.1.10:5173")).toBe(true);
+    expect(wsClientAllowed("", "192.168.1.10:5173")).toBe(true);
+  });
+
+  it("still rejects a cross-site browser Origin", () => {
+    expect(wsClientAllowed("https://evil.example", "192.168.1.10:5173")).toBe(false);
+  });
+});
+
 describe("decodeClientMessage", () => {
   it("ignores unknown type", () => {
     expect(decodeClientMessage(JSON.stringify({ type: "nope" }))).toEqual({ kind: "ignore" });
@@ -330,12 +342,12 @@ describe("websocket rooms", () => {
     }
   });
 
-  it("rejects a missing Origin header at upgrade", async () => {
+  it("allows a missing Origin header at upgrade (native iOS)", async () => {
     const srv = await listen();
     try {
-      await expect(openClient(`${srv.url}?role=studio&room=roomA`, null)).rejects.toMatchObject({
-        statusCode: 403,
-      });
+      const ws = await openClient(`${srv.url}?role=phone&room=roomA`, null);
+      sendHello(ws, "phone", "roomA");
+      expect((await onceJson(ws)).type).toBe("hello_ok");
     } finally {
       await srv.close();
     }

@@ -28,6 +28,8 @@ export function ScreenSourcePanel({
   captureError,
   avDelayMs,
   uvRect,
+  phoneConnected,
+  poseHz,
   onCoverChange,
   onImageFile,
   onVideoFile,
@@ -44,6 +46,8 @@ export function ScreenSourcePanel({
   captureError: string | null;
   avDelayMs: number;
   uvRect: UvRect;
+  phoneConnected: boolean;
+  poseHz: number;
   onCoverChange: (cover: boolean) => void;
   onImageFile: (file: File) => void;
   onVideoFile: (file: File) => void;
@@ -57,17 +61,27 @@ export function ScreenSourcePanel({
   const videoRef = useRef<HTMLInputElement>(null);
   const [mirrorBusy, setMirrorBusy] = useState(false);
   const [mirrorError, setMirrorError] = useState<string | null>(null);
+  const [mirrorOpened, setMirrorOpened] = useState(false);
+  const poseDead = phoneConnected && poseHz < 5;
 
   return (
     <div className="screen-source-panel">
       <div className="screen-source-panel__title">真机任意页面</div>
       <div className="screen-source-panel__source">{source}</div>
+      <ul className="screen-source-panel__check">
+        <li className={capturing ? "is-ok" : "is-wait"}>
+          画面 {capturing ? "已采集到 3D" : "未上屏"}
+        </li>
+        <li className={poseDead ? "is-warn" : phoneConnected ? "is-ok" : "is-wait"}>
+          姿态 {phoneConnected ? `${Math.round(poseHz)} Hz` : "未连接"}
+        </li>
+      </ul>
+      <div className="screen-source-panel__title">画面 · USB</div>
       <ol className="screen-source-panel__steps">
         <li>数据线连接 iPhone，点「信任」</li>
-        <li>打开 QuickTime 镜像，点红色按钮旁下拉，选 iPhone（不要选 FaceTime）</li>
-        <li>解锁手机，打开任意 App 或网页</li>
-        <li>采集到 3D 屏幕，Chrome 里选 QuickTime 窗口（不要整屏）</li>
-        <li>伴侣页开着传姿态，点校准</li>
+        <li>打开 QuickTime 镜像，红色按钮旁下拉选 iPhone（不要 FaceTime）</li>
+        <li>QuickTime 里应看到手机画面，不是你的脸</li>
+        <li>点「采集到 3D 屏幕」，Chrome 里选 QuickTime 窗口（不要整屏）</li>
       </ol>
       <div className="screen-source-panel__row">
         <button
@@ -76,8 +90,12 @@ export function ScreenSourcePanel({
           onClick={() => {
             setMirrorBusy(true);
             setMirrorError(null);
+            setMirrorOpened(false);
             void openIphoneMirror()
-              .then((err) => setMirrorError(err))
+              .then((err) => {
+                setMirrorError(err);
+                setMirrorOpened(!err);
+              })
               .finally(() => setMirrorBusy(false));
           }}
         >
@@ -94,10 +112,26 @@ export function ScreenSourcePanel({
           {capturing ? "停止采集" : "采集到 3D 屏幕"}
         </button>
       </div>
-      <p className="screen-source-panel__hint">
-        伴侣页采不到整机屏幕，任意页面必须走 USB + QuickTime。选窗口后延迟默认 {DEFAULT_AV_DELAY_MS}ms。
-      </p>
+      {mirrorOpened && !capturing ? (
+        <p className="screen-source-panel__ok">
+          QuickTime 已打开。确认里面是手机画面后，再点「采集到 3D 屏幕」——打开镜像不会自动上屏。
+        </p>
+      ) : null}
+      {!capturing && !mirrorOpened ? (
+        <p className="screen-source-panel__hint">打开 QuickTime 不会自动上屏，还要点「采集到 3D 屏幕」。</p>
+      ) : null}
+      <p className="screen-source-panel__hint">选窗口后延迟默认 {DEFAULT_AV_DELAY_MS}ms。</p>
       {mirrorError ? <p className="screen-source-panel__error">{mirrorError}</p> : null}
+      <div className="screen-source-panel__title">姿态</div>
+      <p className="screen-source-panel__hint">
+        Safari 伴侣必须留在前台，一切走别的 App 传感器就会停。要演示任意 App，用 Xcode 安装{" "}
+        <code>ios/Companion</code>，粘贴伴侣 URL，连上后再切走。
+      </p>
+      {poseDead ? (
+        <p className="screen-source-panel__warn">
+          姿态已停。回到 Safari 伴侣页，或改用原生伴侣后台传姿态。
+        </p>
+      ) : null}
       <div className="screen-source-panel__title">贴图</div>
       {captureError ? <p className="screen-source-panel__error">{captureError}</p> : null}
       <input

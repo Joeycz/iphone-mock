@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { Plugin, PreviewServer, ViteDevServer } from "vite";
 import { WebSocketServer } from "ws";
 import { RoomRegistry } from "../pairing/room.ts";
-import { originAllowed } from "../protocol/messages.ts";
+import { wsClientAllowed } from "../protocol/messages.ts";
 import { iphoneMirrorMiddleware } from "./iphoneMirror.ts";
 
 export const CA_PORT = 5174;
@@ -62,7 +62,7 @@ export function attachUpgrade(httpServer: HttpUpgradeServer, wss: WebSocketServe
     if (urlPath === "/ws") {
       const origin = header(req.headers.origin);
       const host = header(req.headers.host) ?? "";
-      if (!originAllowed(origin, host)) {
+      if (!wsClientAllowed(origin, host)) {
         socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
         socket.destroy();
         return;

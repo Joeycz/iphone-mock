@@ -4,3 +4,7 @@ dist/
 *.webm
 *.mp4
 .DS_Store
+xcuserdata/
+DerivedData/
+*.xcuserstate
+ios/**/build/

@@ -76,6 +76,15 @@ export function originAllowed(origin: string | undefined, host: string): boolean
   }
 }
 
+/**
+ * WebSocket upgrade: browser pages always send Origin and must match Host.
+ * Native iOS / CLI clients omit Origin — allow those, still reject cross-site Origin.
+ */
+export function wsClientAllowed(origin: string | undefined, host: string): boolean {
+  if (!origin) return true;
+  return originAllowed(origin, host);
+}
+
 export function isRole(value: unknown): value is Role {
   return value === "studio" || value === "phone";
 }

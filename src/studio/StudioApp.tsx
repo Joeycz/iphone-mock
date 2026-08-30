@@ -184,7 +184,7 @@ export function StudioApp() {
 
   return (
     <main style={{ fontFamily: "sans-serif", padding: 16, position: "relative", minHeight: "100vh" }}>
-      <StudioCanvas poseStore={poseStore} />
+      <StudioCanvas poseStore={poseStore} phoneConnected={phoneConnected} poseHz={hud.poseHz} />
       <PoseDebugPanel store={poseStore} onCalibrate={() => connRef.current?.sendCalibrate()} />
       <div style={{ position: "relative", zIndex: 2 }}>
       <h1>iphone-mock studio</h1>

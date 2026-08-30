@@ -178,7 +178,9 @@ body,
 }
 
 .screen-source-panel__hint,
-.screen-source-panel__error {
+.screen-source-panel__error,
+.screen-source-panel__ok,
+.screen-source-panel__warn {
   margin: 0;
   font-size: 11px;
 }
@@ -189,6 +191,34 @@ body,
 
 .screen-source-panel__error {
   color: #f0a0a0;
+}
+
+.screen-source-panel__ok {
+  color: #8fd4a4;
+}
+
+.screen-source-panel__warn {
+  color: #e6b422;
+}
+
+.screen-source-panel__check {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.screen-source-panel__check li.is-ok {
+  color: #8fd4a4;
+}
+
+.screen-source-panel__check li.is-wait {
+  color: #9aa1ad;
+}
+
+.screen-source-panel__check li.is-warn {
+  color: #e6b422;
 }
 
 .record-bar {
