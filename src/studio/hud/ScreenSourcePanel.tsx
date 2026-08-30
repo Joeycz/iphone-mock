@@ -16,7 +16,7 @@ async function openIphoneMirror(): Promise<string | null> {
     return err instanceof Error ? err.message : "无法连接棚服务";
   }
   const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-  if (!res.ok || !body?.ok) return body?.error || `无法打开 QuickTime (${res.status})`;
+  if (!res.ok || !body?.ok) return body?.error || `无法打开 iPhone 屏幕预览 (${res.status})`;
   return null;
 }
 
@@ -78,10 +78,10 @@ export function ScreenSourcePanel({
       </ul>
       <div className="screen-source-panel__title">画面 · USB</div>
       <ol className="screen-source-panel__steps">
-        <li>数据线连接 iPhone，点「信任」</li>
-        <li>打开 QuickTime 镜像，红色按钮旁下拉选 iPhone（不要 FaceTime）</li>
-        <li>QuickTime 里应看到手机画面，不是你的脸</li>
-        <li>点「采集到 3D 屏幕」，Chrome 里选 QuickTime 窗口（不要整屏）</li>
+        <li>数据线连接 iPhone，点「信任」，解锁手机</li>
+        <li>打开 iPhone 屏幕预览（USB 屏幕，不是摄像头）</li>
+        <li>窗口里应是桌面/App。若是你的脸：那是连续互通相机，关掉「设置 → 通用 → 隔空播放与连续互通 → 连续互通相机」后拔掉再插</li>
+        <li>点「采集到 3D 屏幕」，Chrome 里选「iphone-mock 屏幕」窗口（不要整屏、不要 FaceTime）</li>
       </ol>
       <div className="screen-source-panel__row">
         <button
@@ -99,7 +99,7 @@ export function ScreenSourcePanel({
               .finally(() => setMirrorBusy(false));
           }}
         >
-          {mirrorBusy ? "正在打开…" : "打开 QuickTime 镜像"}
+          {mirrorBusy ? "正在打开…" : "打开 iPhone 屏幕预览"}
         </button>
       </div>
       <div className="screen-source-panel__row">
@@ -114,13 +114,15 @@ export function ScreenSourcePanel({
       </div>
       {mirrorOpened && !capturing ? (
         <p className="screen-source-panel__ok">
-          QuickTime 已打开。确认里面是手机画面后，再点「采集到 3D 屏幕」——打开镜像不会自动上屏。
+          预览已打开。窗口必须是手机界面，不是脸。再点「采集到 3D 屏幕」选这个窗口——打开预览不会自动上屏。
         </p>
       ) : null}
       {!capturing && !mirrorOpened ? (
-        <p className="screen-source-panel__hint">打开 QuickTime 不会自动上屏，还要点「采集到 3D 屏幕」。</p>
+        <p className="screen-source-panel__hint">打开预览不会自动上屏，还要点「采集到 3D 屏幕」。</p>
       ) : null}
-      <p className="screen-source-panel__hint">选窗口后延迟默认 {DEFAULT_AV_DELAY_MS}ms。</p>
+      <p className="screen-source-panel__hint">
+        QuickTime 下拉里的「iPhone」经常是前置摄像头。选窗口后延迟默认 {DEFAULT_AV_DELAY_MS}ms。
+      </p>
       {mirrorError ? <p className="screen-source-panel__error">{mirrorError}</p> : null}
       <div className="screen-source-panel__title">姿态</div>
       <p className="screen-source-panel__hint">

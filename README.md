@@ -2,7 +2,7 @@
 
 局域网真机陀螺仪驱动的 3D iPhone 产品演示棚。
 
-在 Mac 浏览器里渲染一台程序化的现代直板机：同一局域网内 iPhone Safari 负责陀螺仪，USB + QuickTime 把**手机上正在看的任意页面**贴到 3D 屏幕上，再把 1920×1080 画布录成片子。
+在 Mac 浏览器里渲染一台程序化的现代直板机：同一局域网内 iPhone Safari 负责陀螺仪，USB 屏幕预览把**手机上正在看的任意页面**贴到 3D 屏幕上，再把 1920×1080 画布录成片子。
 
 - 无账号、无云中继、无遥测
 - 产品形态就是 `npm run dev`
@@ -59,17 +59,17 @@ Chrome 打开控制台打印的 LAN 地址，例如 `https://192.168.x.x:5173/`�
 
 ## 演示手机上的任意页面
 
-画面和姿态是两条独立通道。打开 QuickTime **不会**自动贴到 3D 屏幕；Safari 伴侣页一离开前台，姿态也会停。
+画面和姿态是两条独立通道。打开屏幕预览 **不会**自动贴到 3D 屏幕；Safari 伴侣页一离开前台，姿态也会停。
 
-### 画面（USB + QuickTime）
+### 画面（USB 屏幕预览）
 
 伴侣页采不到 iPhone 整机屏幕（Safari 没有 `getDisplayMedia`）。任意 App / 网页走 USB 镜像：
 
-1. Lightning / USB-C 连接 iPhone，点「信任这台电脑」
-2. 棚右侧点 **打开 QuickTime 镜像**（或终端 `npm run mirror`）
-3. QuickTime 影片录制窗口：点红色按钮**旁边的下拉**，选你的 **iPhone**（不要选 FaceTime 摄像头）
-4. 确认 QuickTime 里已经是手机画面，不是你的脸
-5. 棚里点 **采集到 3D 屏幕**，Chrome 弹出选择器时选 **QuickTime Player 那个窗口**，不要选整个显示器
+1. Lightning / USB-C 连接 iPhone，点「信任这台电脑」，解锁手机
+2. 棚右侧点 **打开 iPhone 屏幕预览**（或终端 `npm run mirror`）
+3. 弹出的窗口必须是手机桌面 / App。**如果你的脸出现在画面里，那是连续互通相机，不是屏幕**
+4. 若只有摄像头：iPhone **设置 → 通用 → 隔空播放与连续互通 → 关掉连续互通相机**，拔掉 USB 再插一次，再打开预览
+5. 棚里点 **采集到 3D 屏幕**，Chrome 弹出选择器时选 **iphone-mock 屏幕** 那个窗口，不要选整个显示器、也不要选 FaceTime
 6. 若画面带窗口边框，用 `uvRect` 裁掉
 
 Android 用 scrcpy 开镜像窗口，跳过 QuickTime，直接从第 5 步采集该窗口。
@@ -85,7 +85,7 @@ Android 用 scrcpy 开镜像窗口，跳过 QuickTime，直接从第 5 步采集
 | --- | --- |
 | 姿态 | 真机跟随；滑条可本地调试。`校准` / `重置姿态` / `清除校准` |
 | 机位 | front / threeQuarter / lowAngle，只转相机，不改机模四元数 |
-| 屏幕 | **任意真机页面**（USB + QuickTime / scrcpy）；也可贴截图、视频、demo canvas |
+| 屏幕 | **任意真机页面**（USB 屏幕预览 / scrcpy）；也可贴截图、视频、demo canvas |
 | 录制 | 1080p30，优先 `mp4/avc1`（QuickTime 能播），否则 WebM |
 
 录制时 **不要把棚标签切到后台**。状态栏、Home Indicator、安全区不会烧进片子。
@@ -98,7 +98,7 @@ Android 用 scrcpy 开镜像窗口，跳过 QuickTime，直接从第 5 步采集
 | --- | --- |
 | `npm run dev` | 产品入口：签证书 + Vite HTTPS + WebSocket |
 | `npm run certs` | 只重新签发（换网段 / 换 IP 后要跑） |
-| `npm run mirror` | 打开 QuickTime「新建影片录制」，供 USB 镜像 |
+| `npm run mirror` | 打开 USB iPhone **屏幕**预览（不是连续互通相机） |
 | `npm test` | vitest |
 | `npm run build` | 生产构建（不需要 mkcert） |
 | `npm run preview` | 预览构建结果，同样挂信令 |
@@ -122,8 +122,11 @@ Android 用 scrcpy 开镜像窗口，跳过 QuickTime，直接从第 5 步采集
 **机模朝向反了 / 一开场趴着**  
 先点校准。左右反了用调试面板的 `invertGamma`，不要给模型 `scale.x = -1`。
 
-**点「打开 QuickTime 镜像」失败 / 报 osascript**  
-`osascript` 需要系统允许终端控制 QuickTime：打开 **系统设置 → 隐私与安全性 → 自动化**，勾选终端（或 Cursor）→ QuickTime Player。也可以自己打开 QuickTime Player → **文件 → 新建影片录制**，再点红色按钮旁下拉选 iPhone。
+**点「打开 iPhone 屏幕预览」失败 / 报 osascript**  
+首次会编译一个小预览 App，并可能弹出「相机」权限（USB 屏幕走采集设备接口）。允许它。若退回 QuickTime：打开 **系统设置 → 隐私与安全性 → 自动化**，允许终端控制 QuickTime Player。
+
+**预览 / QuickTime 里是我的脸，不是手机界面**  
+那是 **连续互通相机**（摄像头），不是 USB 屏幕。关掉 iPhone **设置 → 通用 → 隔空播放与连续互通 → 连续互通相机**，拔掉再插数据线，重新打开预览。窗口标题应是「iphone-mock 屏幕」。
 
 **片子 QuickTime 打不开**  
 当前浏览器若没录成 `mp4/avc1`，会回退 WebM，用 Chrome 或 VLC 打开。

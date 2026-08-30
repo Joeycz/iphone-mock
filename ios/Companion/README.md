@@ -2,7 +2,7 @@
 
 Safari 伴侣页一离开前台，iOS 就会停掉 `DeviceOrientationEvent`。要边用微信 / 任意 App 边转 3D 机模，把这个小 App 装到 iPhone 上：它在后台继续发 CoreMotion 姿态。
 
-画面仍然走 USB + QuickTime，本 App 只负责姿态。
+画面仍然走 USB 屏幕预览，本 App 只负责姿态。
 
 ## 安装
 
@@ -21,7 +21,7 @@ Safari 伴侣页一离开前台，iOS 就会停掉 `DeviceOrientationEvent`。�
 4. 允许本地网络
 5. 棚里 `poseHz` 有读数后，即可切到任意 App
 6. 回到电脑点 **校准**
-7. QuickTime 镜像 + **采集到 3D 屏幕**，选 QuickTime 窗口
+7. 棚里 **打开 iPhone 屏幕预览** + **采集到 3D 屏幕**，选「iphone-mock 屏幕」窗口
 
 不要从多任务上滑关掉本 App。控制中心锁屏没关系。
 

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { promisify } from "node:util";
 import { originAllowed } from "../protocol/messages.ts";
+import { openIosScreenPreviewApp } from "./iosScreenPreview.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -37,22 +38,28 @@ export function formatOsascriptError(err: unknown): string {
 
 async function defaultOpenIphoneMirror(): Promise<MirrorResult> {
   if (process.platform !== "darwin") {
-    return { ok: false, error: "QuickTime iPhone 镜像只在 macOS 上可用" };
+    return { ok: false, error: "iPhone USB 屏幕预览只在 macOS 上可用" };
   }
   try {
-    await execFileAsync("osascript", OSASCRIPT_MIRROR_ARGS, { timeout: 12_000 });
+    await openIosScreenPreviewApp();
     return { ok: true };
-  } catch (err) {
+  } catch (helperErr) {
+    const helperDetail = helperErr instanceof Error ? helperErr.message : String(helperErr);
     try {
-      await execFileAsync("open", ["-a", "QuickTime Player"], { timeout: 8_000 });
-    } catch {
-      /* still report the osascript error below */
+      await execFileAsync("osascript", OSASCRIPT_MIRROR_ARGS, { timeout: 12_000 });
+      return { ok: true };
+    } catch (err) {
+      try {
+        await execFileAsync("open", ["-a", "QuickTime Player"], { timeout: 8_000 });
+      } catch {
+        /* still report below */
+      }
+      const detail = formatOsascriptError(err);
+      return {
+        ok: false,
+        error: `${helperDetail} ${detail} 看到的是脸不是屏幕：那是连续互通相机。关掉 iPhone「设置 → 通用 → 隔空播放与连续互通 → 连续互通相机」，拔掉再插 USB。也可手动：QuickTime → 文件 → 新建影片录制，下拉选 iPhone 屏幕而不是摄像头。`,
+      };
     }
-    const detail = formatOsascriptError(err);
-    return {
-      ok: false,
-      error: `${detail} 也可手动：打开 QuickTime Player → 文件 → 新建影片录制，点红色按钮旁下拉选 iPhone。`,
-    };
   }
 }
 
