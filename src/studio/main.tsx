@@ -1,11 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { StudioCanvas } from "./StudioCanvas";
+import "./studio.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <main>
-      <h1>iphone-mock studio</h1>
-      <p>Pairing, signaling, and 3D come in later PRs.</p>
-    </main>
+    <StudioCanvas />
   </StrictMode>,
 );
