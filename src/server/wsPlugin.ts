@@ -8,6 +8,7 @@ import type { Plugin, PreviewServer, ViteDevServer } from "vite";
 import { WebSocketServer } from "ws";
 import { RoomRegistry } from "../pairing/room.ts";
 import { originAllowed } from "../protocol/messages.ts";
+import { iphoneMirrorMiddleware } from "./iphoneMirror.ts";
 
 export const CA_PORT = 5174;
 
@@ -209,6 +210,7 @@ export function stopCaServer(): void {
 function hookSignal(server: ViteDevServer | PreviewServer): () => void {
   startCaServer();
   server.middlewares.use(lanJsonMiddleware);
+  server.middlewares.use(iphoneMirrorMiddleware);
   const httpServer = server.httpServer as HttpUpgradeServer | null | undefined;
   if (!httpServer) {
     throw new Error("iphone-mock-signal requires a native HTTP server (middlewareMode is unsupported)");

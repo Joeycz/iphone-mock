@@ -3,6 +3,7 @@ import https from "node:https";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { attachUpgrade, makeWss, sendLanJson, startCaServer } from "../src/server/wsPlugin.ts";
+import { iphoneMirrorMiddleware } from "../src/server/iphoneMirror.ts";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = path.join(rootDir, "dist");
@@ -54,6 +55,10 @@ const server = https.createServer(
     const urlPath = (req.url || "/").split("?")[0];
     if (urlPath === "/__iphone-mock/lan.json") {
       sendLanJson(res);
+      return;
+    }
+    if (urlPath === "/__iphone-mock/open-iphone-mirror") {
+      iphoneMirrorMiddleware(req, res, () => {});
       return;
     }
     const filePath = resolveSafe(req.url || "/");

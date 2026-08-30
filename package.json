@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "certs": "node scripts/certs.mjs",
+    "mirror": "node scripts/open-iphone-mirror.mjs",
     "dev": "node scripts/certs.mjs && vite --host",
     "build": "tsc -b && vite build",
     "test": "vitest run",

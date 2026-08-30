@@ -1,8 +1,15 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { DEFAULT_AV_DELAY_MS, MAX_AV_DELAY_MS, MIN_AV_DELAY_MS } from "../../pose/delayBuffer";
 import type { UvRect } from "../../scene/ScreenMaterial";
 
 const UV_LABELS = ["u0", "v0", "u1", "v1"] as const;
+
+async function openIphoneMirror(): Promise<string | null> {
+  const res = await fetch("/__iphone-mock/open-iphone-mirror", { method: "POST" });
+  const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+  if (!res.ok || !body?.ok) return body?.error || `无法打开 QuickTime (${res.status})`;
+  return null;
+}
 
 export function ScreenSourcePanel({
   cover,
@@ -39,11 +46,51 @@ export function ScreenSourcePanel({
 }) {
   const imageRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLInputElement>(null);
+  const [mirrorBusy, setMirrorBusy] = useState(false);
+  const [mirrorError, setMirrorError] = useState<string | null>(null);
 
   return (
     <div className="screen-source-panel">
-      <div className="screen-source-panel__title">Screen</div>
+      <div className="screen-source-panel__title">真机任意页面</div>
       <div className="screen-source-panel__source">{source}</div>
+      <ol className="screen-source-panel__steps">
+        <li>数据线连接 iPhone，点「信任」</li>
+        <li>打开 QuickTime 镜像，点红色按钮旁下拉，选 iPhone（不要选 FaceTime）</li>
+        <li>解锁手机，打开任意 App 或网页</li>
+        <li>采集到 3D 屏幕，Chrome 里选 QuickTime 窗口（不要整屏）</li>
+        <li>伴侣页开着传姿态，点校准</li>
+      </ol>
+      <div className="screen-source-panel__row">
+        <button
+          type="button"
+          disabled={mirrorBusy}
+          onClick={() => {
+            setMirrorBusy(true);
+            setMirrorError(null);
+            void openIphoneMirror()
+              .then((err) => setMirrorError(err))
+              .finally(() => setMirrorBusy(false));
+          }}
+        >
+          {mirrorBusy ? "正在打开…" : "打开 QuickTime 镜像"}
+        </button>
+      </div>
+      <div className="screen-source-panel__row">
+        <button
+          type="button"
+          aria-pressed={capturing}
+          disabled={captureBusy}
+          onClick={onToggleCapture}
+        >
+          {capturing ? "停止采集" : "采集到 3D 屏幕"}
+        </button>
+      </div>
+      <p className="screen-source-panel__hint">
+        伴侣页采不到整机屏幕，任意页面必须走 USB + QuickTime。选窗口后延迟默认 {DEFAULT_AV_DELAY_MS}ms。
+      </p>
+      {mirrorError ? <p className="screen-source-panel__error">{mirrorError}</p> : null}
+      <div className="screen-source-panel__title">贴图</div>
+      {captureError ? <p className="screen-source-panel__error">{captureError}</p> : null}
       <input
         ref={imageRef}
         type="file"
@@ -82,18 +129,6 @@ export function ScreenSourcePanel({
           Red test
         </button>
       </div>
-      <div className="screen-source-panel__row">
-        <button
-          type="button"
-          aria-pressed={capturing}
-          disabled={captureBusy}
-          onClick={onToggleCapture}
-        >
-          {capturing ? "Stop capture" : "Start capture"}
-        </button>
-      </div>
-      <p className="screen-source-panel__hint">选 QuickTime / scrcpy 窗口。预览 delay=0。</p>
-      {captureError ? <p className="screen-source-panel__error">{captureError}</p> : null}
       <label className="screen-source-panel__row">
         delay {Math.round(avDelayMs)}ms
         <input

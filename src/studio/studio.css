@@ -113,7 +113,7 @@ body,
   top: 12px;
   right: 304px;
   z-index: 10;
-  width: 220px;
+  width: 268px;
   max-height: calc(100% - 24px);
   overflow: auto;
   display: flex;
@@ -135,6 +135,14 @@ body,
 .screen-source-panel__source {
   color: #9aa3b2;
   font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.screen-source-panel__steps {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #c5cad3;
 }
 
 .screen-source-panel__row {

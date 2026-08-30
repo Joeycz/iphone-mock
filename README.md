@@ -2,7 +2,7 @@
 
 局域网真机陀螺仪驱动的 3D iPhone 产品演示棚。
 
-在 Mac 浏览器里渲染一台程序化的现代直板机，用同一局域网内 iPhone Safari 的姿态实时驱动机模（动的是手机，不是相机），把截图 / 视频 / demo UI 贴到独立屏幕上，再把 1920×1080 画布录成片子。
+在 Mac 浏览器里渲染一台程序化的现代直板机：同一局域网内 iPhone Safari 负责陀螺仪，USB + QuickTime 把**手机上正在看的任意页面**贴到 3D 屏幕上，再把 1920×1080 画布录成片子。
 
 - 无账号、无云中继、无遥测
 - 产品形态就是 `npm run dev`
@@ -57,15 +57,28 @@ Chrome 打开控制台打印的 LAN 地址，例如 `https://192.168.x.x:5173/`�
 
 点过「我已装过 CA」之后，向导会收起。刷新棚页面会复用同一个房间，不必立刻重扫。
 
+## 演示手机上的任意页面
+
+伴侣页**不能**采集 iPhone 整机屏幕（Safari 没有 `getDisplayMedia`）。要让 3D 手机显示你正在用的任意 App / 网页，走 USB 镜像：
+
+1. Lightning / USB-C 连接 iPhone，点「信任这台电脑」
+2. 棚右侧点 **打开 QuickTime 镜像**（或终端 `npm run mirror`）
+3. QuickTime 影片录制窗口：点红色按钮**旁边的下拉**，选你的 **iPhone**（不要选 FaceTime 摄像头）
+4. 解锁手机，打开任意页面
+5. 棚里点 **采集到 3D 屏幕**，Chrome 弹出选择器时选 **QuickTime Player 那个窗口**，不要选整个显示器
+6. 若画面带窗口边框，用 `uvRect` 裁掉
+7. 伴侣页保持打开并已校准，3D 机模才会跟着转
+
+Android 用 scrcpy 开镜像窗口，跳过 QuickTime，直接从第 5 步采集该窗口。
+
 ## 摄影棚里能做什么
 
 | 能力 | 说明 |
 | --- | --- |
 | 姿态 | 真机跟随；滑条可本地调试。`校准` / `重置姿态` / `清除校准` |
 | 机位 | front / threeQuarter / lowAngle，只转相机，不改机模四元数 |
-| 屏幕 | 截图、循环视频、demo canvas、纯红测试图；cover / contain |
+| 屏幕 | **任意真机页面**（USB + QuickTime / scrcpy）；也可贴截图、视频、demo canvas |
 | 录制 | 1080p30，优先 `mp4/avc1`（QuickTime 能播），否则 WebM |
-| 真机画面 v2 | `getDisplayMedia` 抓 QuickTime / scrcpy 窗口，姿态按收包时间延迟对齐（默认 180ms） |
 
 录制时 **不要把棚标签切到后台**。状态栏、Home Indicator、安全区不会烧进片子。
 
@@ -77,6 +90,7 @@ Chrome 打开控制台打印的 LAN 地址，例如 `https://192.168.x.x:5173/`�
 | --- | --- |
 | `npm run dev` | 产品入口：签证书 + Vite HTTPS + WebSocket |
 | `npm run certs` | 只重新签发（换网段 / 换 IP 后要跑） |
+| `npm run mirror` | 打开 QuickTime「新建影片录制」，供 USB 镜像 |
 | `npm test` | vitest |
 | `npm run build` | 生产构建（不需要 mkcert） |
 | `npm run preview` | 预览构建结果，同样挂信令 |

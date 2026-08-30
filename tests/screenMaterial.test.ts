@@ -203,8 +203,10 @@ describe("screen sources", () => {
 
   it("CaptureDriver uses getDisplayMedia 30fps, VideoTexture, and stops tracks on dispose", () => {
     const src = readFileSync(join(process.cwd(), "src/screen/CaptureDriver.ts"), "utf8");
-    expect(src).toMatch(/video:\s*\{\s*frameRate:\s*30\s*\}/);
+    expect(src).toMatch(/frameRate:\s*30/);
+    expect(src).toMatch(/displaySurface:\s*"window"/);
     expect(src).toMatch(/audio:\s*false/);
+    expect(src).toMatch(/selfBrowserSurface:\s*"exclude"/);
     expect(src).toMatch(/getDisplayMedia\(constraints\)/);
     expect(src).toMatch(/typeof CaptureController === "function"/);
     expect(src).toMatch(/setFocusBehavior\("no-focus-change"\)/);
@@ -219,12 +221,15 @@ describe("screen sources", () => {
 
   it("uvRect crop is four floats, not a quaternion", () => {
     const panel = readFileSync(join(process.cwd(), "src/studio/hud/ScreenSourcePanel.tsx"), "utf8");
+    expect(panel).toMatch(/打开 QuickTime 镜像/);
+    expect(panel).toMatch(/采集到 3D 屏幕/);
+    expect(panel).toMatch(/__iphone-mock\/open-iphone-mirror/);
     expect(panel).toMatch(/u0/);
     expect(panel).toMatch(/v0/);
     expect(panel).toMatch(/u1/);
     expect(panel).toMatch(/v1/);
     expect(panel).not.toMatch(/Quaternion/);
-    expect(panel).toMatch(/Start capture/);
+    expect(panel).toMatch(/采集到 3D 屏幕/);
     expect(panel).toMatch(/avDelayMs/);
     expect(panel).toMatch(/v=0 为纹理底/);
     expect(panel).toMatch(/Island 在 v=1/);

@@ -24,9 +24,15 @@ export class CaptureDriver implements ScreenDriver {
     const CaptureController = (globalThis as typeof globalThis & {
       CaptureController?: CaptureControllerCtor;
     }).CaptureController;
-    const constraints: DisplayMediaStreamOptions & { controller?: CaptureControllerLike } = {
-      video: { frameRate: 30 },
+    const constraints: DisplayMediaStreamOptions & {
+      controller?: CaptureControllerLike;
+      preferCurrentTab?: boolean;
+      selfBrowserSurface?: "include" | "exclude";
+    } = {
+      video: { frameRate: 30, displaySurface: "window" },
       audio: false,
+      preferCurrentTab: false,
+      selfBrowserSurface: "exclude",
     };
     if (typeof CaptureController === "function") {
       const controller = new CaptureController();
