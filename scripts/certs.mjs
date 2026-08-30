@@ -42,7 +42,7 @@ if (!fs.existsSync(rootCaPem)) {
   console.error(`mkcert rootCA.pem not found at ${rootCaPem}`);
   process.exit(1);
 }
-// iOS profile install expects a .cer name; keep PEM bytes (MIME is applied later).
+// iOS profile install expects a .cer name; keep PEM bytes.
 fs.copyFileSync(rootCaPem, path.join(certsDir, "mkcert-rootCA.cer"));
 
 fs.writeFileSync(
