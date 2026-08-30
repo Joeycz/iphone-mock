@@ -9,10 +9,12 @@ import {
   makeScreenMaterial,
   SCREEN_FRAG,
   screenContentScale,
+  screenCroppedUv,
   screenMappedUv,
   SCREEN_UNIFORMS,
   setScreenCover,
   setUvRect,
+  uvRectCropAspect,
 } from "../src/scene/ScreenMaterial";
 import { PHONE_61, ProceduralPhone } from "../src/scene/ProceduralPhone";
 
@@ -72,6 +74,23 @@ describe("cover/contain 16:9 vs 61 screen", () => {
     expect(screenContentScale(SCREEN_ASPECT, SCREEN_ASPECT, true)).toEqual({ x: 1, y: 1 });
     expect(screenContentScale(SCREEN_ASPECT, SCREEN_ASPECT, false)).toEqual({ x: 1, y: 1 });
   });
+
+  it("treats uvRect as a texture-space window using crop aspect, default identity", () => {
+    expect(uvRectCropAspect(CA_16_9, DEFAULT_UV_RECT)).toBeCloseTo(CA_16_9, 10);
+    const full = screenContentScale(CA_16_9, SCREEN_ASPECT, true);
+    const identity = screenCroppedUv({ x: 0, y: 0.5 }, full, DEFAULT_UV_RECT);
+    expect(identity.x).toBeCloseTo(screenMappedUv({ x: 0, y: 0.5 }, full).x, 10);
+
+    const du = SCREEN_ASPECT / CA_16_9;
+    const phoneWindow: [number, number, number, number] = [(1 - du) / 2, 0, (1 + du) / 2, 1];
+    expect(uvRectCropAspect(CA_16_9, phoneWindow)).toBeCloseTo(SCREEN_ASPECT, 10);
+    const cropScale = screenContentScale(uvRectCropAspect(CA_16_9, phoneWindow), SCREEN_ASPECT, true);
+    expect(cropScale.x).toBeCloseTo(1, 10);
+    expect(cropScale.y).toBeCloseTo(1, 10);
+    const mid = screenCroppedUv({ x: 0.5, y: 0.5 }, cropScale, phoneWindow);
+    expect(mid.x).toBeCloseTo(0.5, 10);
+    expect(mid.y).toBeCloseTo(0.5, 10);
+  });
 });
 
 describe("ScreenMaterial", () => {
@@ -83,7 +102,8 @@ describe("ScreenMaterial", () => {
     expect(mat.fragmentShader).not.toContain("#include <colorspace_pars_fragment>");
     expect(mat.fragmentShader).toContain("#include <colorspace_fragment>");
     expect(mat.fragmentShader).toContain("vec2 mm = (uv - 0.5) * uScreenSizeMm");
-    expect(mat.fragmentShader).toContain("vec2 suv = (uvC - 0.5) / scale + 0.5");
+    expect(mat.fragmentShader).toContain("vec2 mapped = (uv - 0.5) / scale + 0.5");
+    expect(mat.fragmentShader).toContain("vec2 suv = mix(uUvRect.xy, uUvRect.zw, mapped)");
     expect(mat.fragmentShader).toContain("uDecodeVideo");
     expect(mat.fragmentShader).toContain("sRGBTransferEOTF");
     expect(SCREEN_FRAG).toMatch(/if \(uCover > 0\.5\) \{[\s\S]*scale\.x = ca \/ screenAspect;[\s\S]*scale\.y = screenAspect \/ ca;/);
@@ -183,7 +203,12 @@ describe("screen sources", () => {
 
   it("CaptureDriver uses getDisplayMedia 30fps, VideoTexture, and stops tracks on dispose", () => {
     const src = readFileSync(join(process.cwd(), "src/screen/CaptureDriver.ts"), "utf8");
-    expect(src).toMatch(/getDisplayMedia\(\{[\s\S]*video:\s*\{\s*frameRate:\s*30\s*\}[\s\S]*audio:\s*false/);
+    expect(src).toMatch(/video:\s*\{\s*frameRate:\s*30\s*\}/);
+    expect(src).toMatch(/audio:\s*false/);
+    expect(src).toMatch(/getDisplayMedia\(constraints\)/);
+    expect(src).toMatch(/typeof CaptureController === "function"/);
+    expect(src).toMatch(/setFocusBehavior\("no-focus-change"\)/);
+    expect(src).toMatch(/addEventListener\("resize"/);
     expect(src).toMatch(/applyScreenTexture/);
     expect(src).toMatch(/VideoTexture/);
     expect(src).toMatch(/getTracks\(\)/);
@@ -201,6 +226,8 @@ describe("screen sources", () => {
     expect(panel).not.toMatch(/Quaternion/);
     expect(panel).toMatch(/Start capture/);
     expect(panel).toMatch(/avDelayMs/);
+    expect(panel).toMatch(/v=0 为纹理底/);
+    expect(panel).toMatch(/Island 在 v=1/);
     const materialSrc = readFileSync(join(process.cwd(), "src/scene/ScreenMaterial.ts"), "utf8");
     expect(materialSrc).toMatch(/uUvRect/);
     expect(materialSrc).toMatch(/type UvRect = \[number, number, number, number\]/);

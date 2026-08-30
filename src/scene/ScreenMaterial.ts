@@ -60,11 +60,13 @@ void main() {
   vec2 b = c + vec2( (iw * 0.5 - r), 0.0);
   if (sdCapsule(mm, a, b, r) < 0.0) discard;
 
-  vec2 uvC = mix(uUvRect.xy, uUvRect.zw, uv);
   float screenAspect = uScreenSizeMm.x / uScreenSizeMm.y; // width/height ≈ 0.462
-  float ca = uContentAspect;                              // width/height
+  float du = uUvRect.z - uUvRect.x;
+  float dv = uUvRect.w - uUvRect.y;
+  float ca = uContentAspect * abs(du) / max(abs(dv), 1e-6);
+  ca = max(ca, 1e-6);
   vec2 scale = vec2(1.0);
-  // suv = (uv-0.5)/scale+0.5
+  // mapped = (uv-0.5)/scale+0.5 in crop-rect space; suv = mix(rect, mapped)
   // cover：因子打在「多出来」的轴（scale≥1 裁切）
   // contain：同一因子打在另一轴（scale≤1 信箱），不是同轴取倒数（那会拉歪宽高比）
   if (uCover > 0.5) {
@@ -74,11 +76,12 @@ void main() {
     if (ca > screenAspect) scale.y = screenAspect / ca;      // 内容更宽：上下留边，满宽，保持 ca
     else                   scale.x = ca / screenAspect;      // 内容更高：左右留边，满高
   }
-  vec2 suv = (uvC - 0.5) / scale + 0.5;
+  vec2 mapped = (uv - 0.5) / scale + 0.5;
   vec3 col;
-  if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) {
+  if (mapped.x < 0.0 || mapped.x > 1.0 || mapped.y < 0.0 || mapped.y > 1.0) {
     col = uLetterbox;
   } else {
+    vec2 suv = mix(uUvRect.xy, uUvRect.zw, mapped);
     col = texture2D(uMap, suv).rgb;
     if (uDecodeVideo > 0.5) col = sRGBTransferEOTF(vec4(col, 1.0)).rgb;
   }
@@ -88,6 +91,8 @@ void main() {
 `;
 
 export type Vec2 = { x: number; y: number };
+export type UvRect = [number, number, number, number];
+export const DEFAULT_UV_RECT: UvRect = [0, 0, 1, 1];
 
 /** Same axis scale as SCREEN_FRAG. contain applies the factor on the other axis, not the reciprocal. */
 export function screenContentScale(contentAspect: number, screenAspect: number, cover: boolean): Vec2 {
@@ -108,6 +113,22 @@ export function screenMappedUv(uv: Vec2, scale: Vec2): Vec2 {
   return {
     x: (uv.x - 0.5) / scale.x + 0.5,
     y: (uv.y - 0.5) / scale.y + 0.5,
+  };
+}
+
+/** Crop window aspect: full content aspect times (u1-u0)/(v1-v0). Default rect is identity. */
+export function uvRectCropAspect(contentAspect: number, rect: UvRect): number {
+  const du = Math.abs(rect[2] - rect[0]);
+  const dv = Math.abs(rect[3] - rect[1]);
+  if (dv < 1e-6) return contentAspect;
+  return contentAspect * du / dv;
+}
+
+export function screenCroppedUv(uv: Vec2, scale: Vec2, rect: UvRect): Vec2 {
+  const mapped = screenMappedUv(uv, scale);
+  return {
+    x: rect[0] + (rect[2] - rect[0]) * mapped.x,
+    y: rect[1] + (rect[3] - rect[1]) * mapped.y,
   };
 }
 
@@ -162,10 +183,7 @@ export function writeContentAspect(mesh: THREE.Mesh, width: number, height: numb
   mat.uniforms.uContentAspect.value = width / height;
 }
 
-export type UvRect = [number, number, number, number];
-export const DEFAULT_UV_RECT: UvRect = [0, 0, 1, 1];
-
-/** Window crop in UV. Four floats [u0,v0,u1,v1], not a quaternion. */
+/** Texture-space window [u0,v0,u1,v1], not a quaternion. v=0 is texture bottom. */
 export function setUvRect(mesh: THREE.Mesh, rect: UvRect) {
   const mat = mesh.material as THREE.ShaderMaterial;
   const v = mat.uniforms.uUvRect.value as THREE.Vector4;

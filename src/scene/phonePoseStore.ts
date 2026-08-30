@@ -105,14 +105,16 @@ export function ingestPose(store: PhonePoseStore, msg: PoseMessage, now = perfor
   store.liveGamma = msg.gamma;
   store.liveOrient = msg.orient;
   store.hasLive = true;
-  store.delayBuffer.push(now, applyCalib(liveWorldQuat(store), store.calib, store.mode));
+  store.delayBuffer.push(now, liveWorldQuat(store));
 }
 
-/** Preview (no capture) uses the live target. Capture samples receive-time delay. */
+/** Preview and slider drive skip the delay buffer. Capture samples receive-time world quats, then calib. */
 export function poseTarget(store: PhonePoseStore, now = performance.now()): QuatXYZW {
-  const qTarget = applyCalib(worldQuat(store), store.calib, store.mode);
-  if (!store.liveCapture) return qTarget;
-  return store.delayBuffer.sample(now - store.avDelayMs) ?? qTarget;
+  if (!store.liveCapture || drivingSliders(store)) {
+    return applyCalib(worldQuat(store), store.calib, store.mode);
+  }
+  const delayed = store.delayBuffer.sample(now - store.avDelayMs) ?? worldQuat(store);
+  return applyCalib(delayed, store.calib, store.mode);
 }
 
 export function setAvDelayMs(store: PhonePoseStore, ms: number): void {

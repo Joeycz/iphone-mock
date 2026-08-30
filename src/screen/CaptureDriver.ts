@@ -2,6 +2,10 @@ import * as THREE from "three";
 import { applyScreenTexture, bindScreenPlaceholder, writeContentAspect } from "../scene/ScreenMaterial";
 import type { ScreenDriver } from "./types";
 
+type CaptureFocusBehavior = "focus-captured-surface" | "no-focus-change";
+type CaptureControllerLike = { setFocusBehavior(behavior: CaptureFocusBehavior): void };
+type CaptureControllerCtor = new () => CaptureControllerLike;
+
 export class CaptureDriver implements ScreenDriver {
   private mesh: THREE.Mesh | null = null;
   private texture: THREE.Texture | null = null;
@@ -10,17 +14,33 @@ export class CaptureDriver implements ScreenDriver {
   private readonly stream: MediaStream;
   private readonly onReady: () => void;
   private readonly onError: () => void;
+  private readonly onResize: () => void;
   private readonly onTrackEnded: () => void;
   private readonly endedHandler?: () => void;
   private disposed = false;
   private ended = false;
 
   static async start(onEnded?: () => void): Promise<CaptureDriver> {
-    const stream = await navigator.mediaDevices.getDisplayMedia({
+    const CaptureController = (globalThis as typeof globalThis & {
+      CaptureController?: CaptureControllerCtor;
+    }).CaptureController;
+    const constraints: DisplayMediaStreamOptions & { controller?: CaptureControllerLike } = {
       video: { frameRate: 30 },
       audio: false,
-    });
-    return new CaptureDriver(stream, onEnded);
+    };
+    if (typeof CaptureController === "function") {
+      const controller = new CaptureController();
+      constraints.controller = controller;
+      // setFocusBehavior must run after getDisplayMedia is invoked and before it resolves.
+      const pending = navigator.mediaDevices.getDisplayMedia(constraints);
+      try {
+        controller.setFocusBehavior("no-focus-change");
+      } catch {
+        /* monitor surfaces / older Chrome reject this */
+      }
+      return new CaptureDriver(await pending, onEnded);
+    }
+    return new CaptureDriver(await navigator.mediaDevices.getDisplayMedia(constraints), onEnded);
   }
 
   constructor(stream: MediaStream, onEnded?: () => void) {
@@ -34,6 +54,7 @@ export class CaptureDriver implements ScreenDriver {
     this.video = video;
     this.onReady = () => this.bindVideoTexture();
     this.onError = () => this.ensureBound();
+    this.onResize = () => this.syncContentAspect();
     this.onTrackEnded = () => {
       if (this.disposed || this.ended) return;
       this.ended = true;
@@ -49,6 +70,7 @@ export class CaptureDriver implements ScreenDriver {
     this.mesh = mesh;
     this.video.addEventListener("loadeddata", this.onReady);
     this.video.addEventListener("loadedmetadata", this.onReady);
+    this.video.addEventListener("resize", this.onResize);
     this.video.addEventListener("error", this.onError);
     if (this.video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) this.bindVideoTexture();
     else this.bindPlaceholder();
@@ -58,6 +80,7 @@ export class CaptureDriver implements ScreenDriver {
   detach(): void {
     this.video.removeEventListener("loadeddata", this.onReady);
     this.video.removeEventListener("loadedmetadata", this.onReady);
+    this.video.removeEventListener("resize", this.onResize);
     this.video.removeEventListener("error", this.onError);
     this.video.pause();
     this.mesh = null;
@@ -104,7 +127,13 @@ export class CaptureDriver implements ScreenDriver {
     const prev = this.texture;
     this.texture = texture;
     applyScreenTexture(mesh, texture);
-    writeContentAspect(mesh, this.video.videoWidth, this.video.videoHeight);
+    this.syncContentAspect();
     if (prev && prev !== texture) prev.dispose();
+  }
+
+  private syncContentAspect(): void {
+    const mesh = this.mesh;
+    if (!mesh) return;
+    writeContentAspect(mesh, this.video.videoWidth, this.video.videoHeight);
   }
 }

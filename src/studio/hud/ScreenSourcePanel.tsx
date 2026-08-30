@@ -106,6 +106,7 @@ export function ScreenSourcePanel({
         />
       </label>
       <p className="screen-source-panel__hint">默认 {DEFAULT_AV_DELAY_MS}ms · 采集中才套用</p>
+      <p className="screen-source-panel__hint">uvRect 裁窗口；v=0 为纹理底（Island 在 v=1）</p>
       {UV_LABELS.map((label, i) => (
         <label key={label} className="screen-source-panel__row">
           {label} {uvRect[i]!.toFixed(3)}
