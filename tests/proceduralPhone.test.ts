@@ -32,21 +32,32 @@ describe("ProceduralPhone", () => {
 
     const island = group.getObjectByName("Island") as THREE.Mesh;
     expect(island.position.z).toBeCloseTo(PHONE_61.islandZ, 8);
-
-    const glass = group.getObjectByName("FrontGlass") as THREE.Mesh;
-    glass.geometry.computeBoundingBox();
-    const glassMaxZ = glass.position.z + glass.geometry.boundingBox!.max.z;
-    expect(glassMaxZ).toBeCloseTo(PHONE_61.frontGlassZ, 3);
-
-    const tris = countTriangles(group);
-    expect(tris).toBeLessThan(8000);
+    island.geometry.computeBoundingBox();
+    const islandTopGap =
+      PHONE_61.screenH / 2 - (island.position.y + island.geometry.boundingBox!.max.y);
+    expect(islandTopGap).toBeCloseTo(PHONE_61.islandTop, 6);
 
     const body = group.getObjectByName("Body") as THREE.Mesh;
     body.geometry.computeBoundingBox();
-    const size = body.geometry.boundingBox!.getSize(new THREE.Vector3());
-    expect(size.x, "body width").toBeCloseTo(PHONE_61.bodyW, 3);
-    expect(size.y, "body height").toBeCloseTo(PHONE_61.bodyH, 3);
-    expect(size.z, "body depth").toBeCloseTo(PHONE_61.bodyD, 3);
+    const bodyBox = body.geometry.boundingBox!;
+    const size = bodyBox.getSize(new THREE.Vector3());
+    expect(size.x, "body width").toBeCloseTo(PHONE_61.bodyW, 6);
+    expect(size.y, "body height").toBeCloseTo(PHONE_61.bodyH, 6);
+    expect(size.z, "body depth").toBeCloseTo(PHONE_61.bodyD, 6);
+
+    const glass = group.getObjectByName("FrontGlass") as THREE.Mesh;
+    glass.geometry.computeBoundingBox();
+    const glassBox = glass.geometry.boundingBox!;
+    const glassMaxZ = glass.position.z + glassBox.max.z;
+    const bodyFrontZ = body.position.z + bodyBox.max.z;
+    expect(glassMaxZ).toBeGreaterThan(bodyFrontZ);
+    expect(glassMaxZ).toBeLessThan(PHONE_61.screenZ);
+    const glassSize = glassBox.getSize(new THREE.Vector3());
+    expect(glassSize.x).toBeLessThan(size.x - 7e-3);
+    expect(glassSize.y).toBeLessThan(size.y - 7e-3);
+
+    const tris = countTriangles(group);
+    expect(tris).toBeLessThan(8000);
   });
 });
 
@@ -72,5 +83,7 @@ describe("studio canvas constraints", () => {
       expect(src, file).not.toMatch(/useGLTF/);
       expect(src, file).not.toMatch(/<Environment[^>]*preset=/);
     }
+    const canvasSrc = readFileSync(join(process.cwd(), "src/studio/StudioCanvas.tsx"), "utf8");
+    expect(canvasSrc).toMatch(/offsetSize:\s*true/);
   });
 });

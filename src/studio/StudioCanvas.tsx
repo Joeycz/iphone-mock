@@ -1,5 +1,5 @@
 import { Canvas } from "@react-three/fiber";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { PhoneRig } from "../scene/PhoneRig";
 import { StudioLights } from "../scene/lights";
@@ -9,6 +9,11 @@ import { DrawingBufferProbe, StatsHud } from "./hud/StatsHud";
 
 const W = 1920;
 const H = 1080;
+
+function stageScale(width: number, height: number): number {
+  if (width <= 0 || height <= 0) return 1;
+  return Math.min(width / W, height / H);
+}
 
 function StudioScene({
   preset,
@@ -30,18 +35,20 @@ function StudioScene({
 
 export function StudioCanvas() {
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  const [scale, setScale] = useState(() =>
+    typeof window === "undefined" ? 1 : stageScale(window.innerWidth, window.innerHeight),
+  );
   const [preset, setPreset] = useState<CameraPresetName>("front");
   const [buffer, setBuffer] = useState({ width: 0, height: 0 });
   const onDrawingBuffer = useCallback((width: number, height: number) => {
     setBuffer((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const fit = () => {
       const el = viewportRef.current;
       if (!el) return;
-      setScale(Math.min(el.clientWidth / W, el.clientHeight / H));
+      setScale(stageScale(el.clientWidth, el.clientHeight));
     };
     fit();
     const el = viewportRef.current;
@@ -67,6 +74,7 @@ export function StudioCanvas() {
       >
         <Canvas
           dpr={1}
+          resize={{ offsetSize: true }}
           gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
           camera={{ fov: 32, near: 0.05, far: 5, position: [0, 0, 0.32], aspect: 16 / 9 }}
           style={{ width: W, height: H, display: "block" }}

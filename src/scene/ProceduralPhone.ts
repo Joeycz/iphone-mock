@@ -17,6 +17,10 @@ export const PHONE_61 = {
 
 const BODY_FACE_R = 11e-3;
 const BODY_EDGE_R = 3.6e-3;
+/** Outer glass face sits this far in front of the body (still behind Screen). */
+const GLASS_Z_EPS = 0.04e-3;
+/** Keep glass XY inside the body's flat front (inside the 3.6 mm edge bevel). */
+const GLASS_FLAT_INSET = 0.2e-3;
 
 function roundedRectShape(width: number, height: number, radius: number): THREE.Shape {
   const w = width / 2;
@@ -174,7 +178,7 @@ export const ProceduralPhone = {
     );
     group.add(body);
 
-    const glassInset = 0.8e-3;
+    const glassInset = BODY_EDGE_R + GLASS_FLAT_INSET;
     const glassT = 0.35e-3;
     const glass = mesh(
       "FrontGlass",
@@ -189,7 +193,7 @@ export const ProceduralPhone = {
       ),
       glassMat,
     );
-    glass.position.z = PHONE_61.frontGlassZ - glassT / 2;
+    glass.position.z = PHONE_61.frontGlassZ + GLASS_Z_EPS - glassT / 2;
     group.add(glass);
 
     const screen = mesh("Screen", new THREE.PlaneGeometry(PHONE_61.screenW, PHONE_61.screenH), screenMat);
