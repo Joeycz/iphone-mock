@@ -42,6 +42,7 @@ class FakeMediaRecorder {
   timeslice: number | undefined;
   ondataavailable: ((ev: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
+  onerror: ((ev: Event) => void) | null = null;
   readonly options: RecOpts;
   readonly stream: FakeStream;
 
@@ -98,6 +99,7 @@ describe("MediaRecorderController", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -121,7 +123,7 @@ describe("MediaRecorderController", () => {
     expect(extensionForMime("video/mp4;codecs=avc1.42E01E")).toBe(".mp4");
     expect(extensionForMime("video/mp4")).toBe(".mp4");
     expect(extensionForMime("video/webm;codecs=vp9")).toBe(".webm");
-    expect(extensionForMime("")).toBe(".mp4");
+    expect(extensionForMime("")).toBe(".webm");
   });
 
   it("refuses a drawingBuffer that is not 1920x1080 before captureStream", () => {
@@ -154,6 +156,86 @@ describe("MediaRecorderController", () => {
     await second.stop();
     expect(streams[1]!.tracks[0]!.stopped).toBe(true);
   });
+
+  it("stops capture tracks if MediaRecorder constructor throws", () => {
+    FakeMediaRecorder.supported = ["video/webm;codecs=vp8"];
+    class Boom {
+      static isTypeSupported(t: string) {
+        return FakeMediaRecorder.isTypeSupported(t);
+      }
+      constructor() {
+        throw new Error("NotSupportedError");
+      }
+    }
+    vi.stubGlobal("MediaRecorder", Boom);
+    const { renderer, streams } = makeRenderer();
+    expect(() => startRecording(renderer as never)).toThrow(/NotSupportedError/);
+    expect(streams[0]!.tracks[0]!.stopped).toBe(true);
+  });
+
+  it("stops capture tracks if MediaRecorder.start throws", () => {
+    FakeMediaRecorder.supported = ["video/webm;codecs=vp8"];
+    class StartBoom extends FakeMediaRecorder {
+      static isTypeSupported(t: string) {
+        return FakeMediaRecorder.isTypeSupported(t);
+      }
+      start(): void {
+        throw new Error("start failed");
+      }
+    }
+    vi.stubGlobal("MediaRecorder", StartBoom);
+    const { renderer, streams } = makeRenderer();
+    expect(() => startRecording(renderer as never)).toThrow(/start failed/);
+    expect(streams[0]!.tracks[0]!.stopped).toBe(true);
+  });
+
+  it("rejects on encoder error, stops tracks, and does not hang", async () => {
+    FakeMediaRecorder.supported = ["video/mp4;codecs=avc1"];
+    class ErrRec extends FakeMediaRecorder {
+      static isTypeSupported(t: string) {
+        return FakeMediaRecorder.isTypeSupported(t);
+      }
+      stop() {
+        this.state = "inactive";
+        this.onerror?.({ error: new Error("encoder") } as unknown as Event);
+      }
+    }
+    vi.stubGlobal("MediaRecorder", ErrRec);
+    const { renderer, streams } = makeRenderer();
+    const session = startRecording(renderer as never);
+    await expect(session.stop()).rejects.toThrow(/encoder/);
+    expect(streams[0]!.tracks[0]!.stopped).toBe(true);
+  });
+
+  it("stops tracks if rec.stop throws and onstop never fires", async () => {
+    vi.useFakeTimers();
+    FakeMediaRecorder.supported = ["video/webm;codecs=vp8"];
+    class StopBoom extends FakeMediaRecorder {
+      static isTypeSupported(t: string) {
+        return FakeMediaRecorder.isTypeSupported(t);
+      }
+      stop() {
+        throw new Error("InvalidStateError");
+      }
+    }
+    vi.stubGlobal("MediaRecorder", StopBoom);
+    const { renderer, streams } = makeRenderer();
+    const session = startRecording(renderer as never);
+    const pending = session.stop();
+    const expectReject = expect(pending).rejects.toThrow(/timed out/);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expectReject;
+    expect(streams[0]!.tracks[0]!.stopped).toBe(true);
+  });
+
+  it("types unknown recordings as webm not mp4", async () => {
+    FakeMediaRecorder.supported = [];
+    const { renderer } = makeRenderer();
+    const session = startRecording(renderer as never);
+    const blob = await session.stop();
+    expect(blob.type).toMatch(/webm/);
+    expect(extensionForMime(blob.type)).toBe(".webm");
+  });
 });
 
 describe("recording constraints", () => {
@@ -181,10 +263,18 @@ describe("recording constraints", () => {
     expect(controller).toMatch(/8_000_000/);
     expect(controller).toMatch(/captureStream\(fps\)/);
     expect(controller).toMatch(/document\.hidden/);
+    expect(controller).toMatch(/onerror/);
+    expect(controller).toMatch(/finally/);
+    expect(controller).toMatch(/video\/webm/);
 
     const bar = readFileSync(join(process.cwd(), "src/studio/hud/RecordBar.tsx"), "utf8");
     expect(bar).toMatch(/extensionForMime/);
     expect(bar).toMatch(/a\.download/);
+    expect(bar).toMatch(/appendChild/);
+    expect(bar).toMatch(/setTimeout/);
+    expect(bar).toMatch(/revokeObjectURL/);
+    expect(bar).toMatch(/blob\.size/);
+    expect(bar).toMatch(/finished\.catch/);
     expect(bar).toMatch(/useThree/);
     expect(controller).toMatch(/\.mp4/);
     expect(controller).toMatch(/\.webm/);

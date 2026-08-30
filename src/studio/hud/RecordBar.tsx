@@ -24,14 +24,18 @@ function stamp(): string {
 }
 
 function downloadBlob(blob: Blob, mime: string): string {
+  if (blob.size === 0) throw new Error("empty recording");
   const ext = extensionForMime(mime || blob.type);
   const name = `iphone-mock-${stamp()}${ext}`;
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
+  a.rel = "noopener";
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
   return name;
 }
 
@@ -69,6 +73,13 @@ export function RecordBar({ renderer }: { renderer: WebGLRenderer | null }) {
       sessionRef.current = session;
       setMime(session.mimeType || pickMime());
       setRecording(true);
+      void session.finished.catch((err: unknown) => {
+        if (sessionRef.current !== session) return;
+        sessionRef.current = null;
+        setRecording(false);
+        setBusy(false);
+        setError(err instanceof Error ? err.message : String(err));
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -80,14 +91,15 @@ export function RecordBar({ renderer }: { renderer: WebGLRenderer | null }) {
     setBusy(true);
     try {
       const blob = await session.stop();
-      sessionRef.current = null;
-      setRecording(false);
-      const mimeType = blob.type || session.mimeType || pickMime();
+      const mimeType = blob.type || session.mimeType;
       setMime(mimeType);
-      setLastName(downloadBlob(blob, mimeType));
+      if (blob.size === 0) setError("empty recording");
+      else setLastName(downloadBlob(blob, mimeType));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
+      sessionRef.current = null;
+      setRecording(false);
       setBusy(false);
     }
   };
