@@ -373,21 +373,12 @@ input:focus-visible {
 }
 
 .studio-grid {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  opacity: 0.3;
-  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: 44px 44px;
+  display: none;
 }
 
 .studio-canvas {
   position: absolute;
-  top: 64px;
-  right: 366px;
-  bottom: 96px;
-  left: 366px;
+  inset: 0;
   z-index: 0;
   display: grid;
   overflow: hidden;
@@ -1391,7 +1382,7 @@ input[type="range"] {
 
 .preset-bar {
   position: absolute;
-  top: 16px;
+  top: 74px;
   bottom: auto;
   left: 50%;
   z-index: 10;
@@ -1542,11 +1533,6 @@ input[type="range"] {
     width: 286px;
   }
 
-  .studio-canvas {
-    right: 318px;
-    left: 318px;
-  }
-
   .record-bar {
     width: 320px;
     min-width: 0;
@@ -1558,13 +1544,6 @@ input[type="range"] {
 }
 
 @media (max-width: 900px) {
-  .studio-canvas {
-    top: 60px;
-    right: 0;
-    bottom: 0;
-    left: 0;
-  }
-
   .studio-header {
     top: 14px;
     right: 14px;
@@ -1605,7 +1584,7 @@ input[type="range"] {
   }
 
   .preset-bar {
-    top: 72px;
+    top: 74px;
     right: 14px;
     left: auto;
     transform: none;

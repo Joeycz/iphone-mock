@@ -104,5 +104,7 @@ describe("studio canvas constraints", () => {
     }
     const canvasSrc = readFileSync(join(process.cwd(), "src/studio/StudioCanvas.tsx"), "utf8");
     expect(canvasSrc).toMatch(/offsetSize:\s*true/);
+    expect(canvasSrc).toMatch(/return Math\.max\(width \/ W, height \/ H\)/);
+    expect(canvasSrc).toMatch(/scene\.background = texture/);
   });
 });

@@ -1,5 +1,5 @@
-import { Canvas, useFrame } from "@react-three/fiber";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import { PhoneRig } from "../scene/PhoneRig";
 import { setAvDelayMs, type PhonePoseStore } from "../scene/phonePoseStore";
@@ -30,13 +30,74 @@ const CAMERA_LABELS: Record<CameraPresetName, string> = {
 
 function stageScale(width: number, height: number): number {
   if (width <= 0 || height <= 0) return 1;
-  return Math.min(width / W, height / H);
+  return Math.max(width / W, height / H);
 }
 
 function ScreenTicker({ driverRef }: { driverRef: RefObject<ScreenDriver | null> }) {
   useFrame(() => {
     driverRef.current?.tick?.(performance.now());
   });
+  return null;
+}
+
+function StageBackground({ theme }: { theme: AppTheme }) {
+  const scene = useThree((state) => state.scene);
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1920;
+    canvas.height = 1080;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) throw new Error("2d context unavailable");
+
+    ctx.fillStyle = theme === "dark" ? "#0b0f12" : "#d5d6d2";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (theme === "light") {
+      const vignette = ctx.createRadialGradient(
+        canvas.width / 2,
+        canvas.height / 2,
+        0,
+        canvas.width / 2,
+        canvas.height / 2,
+        canvas.width * 0.42,
+      );
+      vignette.addColorStop(0, "rgba(64, 75, 79, 0.14)");
+      vignette.addColorStop(0.55, "rgba(64, 75, 79, 0.045)");
+      vignette.addColorStop(1, "rgba(64, 75, 79, 0)");
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    ctx.strokeStyle = theme === "dark" ? "rgba(182, 203, 207, 0.035)" : "rgba(46, 57, 60, 0.04)";
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    for (let x = 0.25; x < canvas.width; x += 44) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height);
+    }
+    for (let y = 0.25; y < canvas.height; y += 44) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvas.width, y);
+    }
+    ctx.stroke();
+
+    const background = new THREE.CanvasTexture(canvas);
+    background.colorSpace = THREE.SRGBColorSpace;
+    background.generateMipmaps = false;
+    background.minFilter = THREE.LinearFilter;
+    background.magFilter = THREE.LinearFilter;
+    background.needsUpdate = true;
+    return background;
+  }, [theme]);
+
+  useEffect(() => {
+    scene.background = texture;
+    return () => {
+      if (scene.background === texture) scene.background = null;
+      texture.dispose();
+    };
+  }, [scene, texture]);
+
   return null;
 }
 
@@ -48,6 +109,7 @@ function StudioScene({
   driverRef,
   onGl,
   theme,
+  cameraFramingScale,
 }: {
   preset: CameraPresetName;
   onDrawingBuffer: (width: number, height: number) => void;
@@ -56,13 +118,14 @@ function StudioScene({
   driverRef: RefObject<ScreenDriver | null>;
   onGl: (gl: THREE.WebGLRenderer) => void;
   theme: AppTheme;
+  cameraFramingScale: number;
 }) {
   return (
     <>
-      <color attach="background" args={[theme === "dark" ? "#0b0f12" : "#e7e4dc"]} />
+      <StageBackground theme={theme} />
       <StudioLights />
       <PhoneRig store={poseStore} onScreenMesh={onScreenMesh} />
-      <StudioCamera preset={preset} />
+      <StudioCamera preset={preset} framingScale={cameraFramingScale} />
       <ScreenTicker driverRef={driverRef} />
       <DrawingBufferProbe onSize={onDrawingBuffer} />
       <RecordGlBridge onGl={onGl} />
@@ -86,6 +149,7 @@ export function StudioCanvas({
     typeof window === "undefined" ? 1 : stageScale(window.innerWidth, window.innerHeight),
   );
   const [preset, setPreset] = useState<CameraPresetName>("front");
+  const [cameraFramingScale, setCameraFramingScale] = useState(1);
   const [buffer, setBuffer] = useState({ width: 0, height: 0 });
   const [cover, setCover] = useState(true);
   const [source, setSource] = useState("demo canvas");
@@ -178,6 +242,8 @@ export function StudioCanvas({
       const el = viewportRef.current;
       if (!el) return;
       setScale(stageScale(el.clientWidth, el.clientHeight));
+      const aspect = el.clientHeight > 0 ? el.clientWidth / el.clientHeight : 16 / 9;
+      setCameraFramingScale(Math.max(1, aspect / (16 / 9)));
     };
     fit();
     const el = viewportRef.current;
@@ -223,6 +289,7 @@ export function StudioCanvas({
             driverRef={driverRef}
             onGl={onGl}
             theme={theme}
+            cameraFramingScale={cameraFramingScale}
           />
         </Canvas>
       </div>

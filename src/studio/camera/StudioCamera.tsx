@@ -18,7 +18,7 @@ function lerpTheta(a: number, b: number, t: number): number {
   return a + diff * t;
 }
 
-export function StudioCamera({ preset }: { preset: CameraPresetName }) {
+export function StudioCamera({ preset, framingScale = 1 }: { preset: CameraPresetName; framingScale?: number }) {
   const controlsRef = useRef<Controls>(null);
   const camera = useThree((s) => s.camera);
   const spherical = useRef(new THREE.Spherical());
@@ -28,7 +28,7 @@ export function StudioCamera({ preset }: { preset: CameraPresetName }) {
   useEffect(() => {
     const dest = getCameraPreset(preset);
     const cam = camera as THREE.PerspectiveCamera;
-    _to.set(dest.radius, dest.phi, dest.theta);
+    _to.set(dest.radius * framingScale, dest.phi, dest.theta);
 
     const alreadyThere =
       booted.current &&
@@ -66,7 +66,7 @@ export function StudioCamera({ preset }: { preset: CameraPresetName }) {
       cam.position.setFromSpherical(spherical.current);
       cam.lookAt(0, 0, 0);
     }
-  }, [preset, camera]);
+  }, [preset, framingScale, camera]);
 
   useFrame(() => {
     const cam = camera as THREE.PerspectiveCamera;
@@ -108,7 +108,7 @@ export function StudioCamera({ preset }: { preset: CameraPresetName }) {
       enablePan={false}
       target={[0, 0, 0]}
       minDistance={0.14}
-      maxDistance={1.2}
+      maxDistance={2.4}
     />
   );
 }
