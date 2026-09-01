@@ -11,6 +11,7 @@ import { ColorDriver } from "../screen/ColorDriver";
 import { createDemoUi } from "../screen/demoUi";
 import { ImageDriver } from "../screen/ImageDriver";
 import type { ScreenDriver } from "../screen/types";
+import type { AppTheme } from "../theme/theme";
 import { VideoDriver } from "../screen/VideoDriver";
 import { DEFAULT_AV_DELAY_MS } from "../pose/delayBuffer";
 import { StudioCamera } from "./camera/StudioCamera";
@@ -46,6 +47,7 @@ function StudioScene({
   onScreenMesh,
   driverRef,
   onGl,
+  theme,
 }: {
   preset: CameraPresetName;
   onDrawingBuffer: (width: number, height: number) => void;
@@ -53,10 +55,11 @@ function StudioScene({
   onScreenMesh: (mesh: THREE.Mesh) => void;
   driverRef: RefObject<ScreenDriver | null>;
   onGl: (gl: THREE.WebGLRenderer) => void;
+  theme: AppTheme;
 }) {
   return (
     <>
-      <color attach="background" args={["#e7e4dc"]} />
+      <color attach="background" args={[theme === "dark" ? "#0b0f12" : "#e7e4dc"]} />
       <StudioLights />
       <PhoneRig store={poseStore} onScreenMesh={onScreenMesh} />
       <StudioCamera preset={preset} />
@@ -68,10 +71,12 @@ function StudioScene({
 }
 
 export function StudioCanvas({
+  theme,
   poseStore,
   phoneConnected,
   poseHz,
 }: {
+  theme: AppTheme;
   poseStore: PhonePoseStore;
   phoneConnected: boolean;
   poseHz: number;
@@ -204,7 +209,7 @@ export function StudioCanvas({
           style={{ width: W, height: H, display: "block" }}
           onCreated={({ gl, camera }) => {
             gl.toneMapping = THREE.ACESFilmicToneMapping;
-            gl.toneMappingExposure = 1;
+            gl.toneMappingExposure = 0.76;
             const cam = camera as THREE.PerspectiveCamera;
             cam.aspect = 16 / 9;
             cam.updateProjectionMatrix();
@@ -217,6 +222,7 @@ export function StudioCanvas({
             onScreenMesh={onScreenMesh}
             driverRef={driverRef}
             onGl={onGl}
+            theme={theme}
           />
         </Canvas>
       </div>

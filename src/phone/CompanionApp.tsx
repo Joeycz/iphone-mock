@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { connectPhoneSocket, type PhoneConnection } from "../net/phoneSocket";
+import { ThemeToggle } from "../theme/ThemeToggle";
+import { useTheme } from "../theme/theme";
 import { drawPoseGlyph, POSE_GLYPH_CSS, sizePoseGlyphCanvas } from "./PoseGlyph";
 import {
   createEulerGate,
@@ -23,6 +25,7 @@ function statusLabel(status: string): string {
 }
 
 export function CompanionApp() {
+  const { theme, setTheme } = useTheme();
   const roomId = readPhoneRoomId();
   const [perm, setPerm] = useState<Perm>("idle");
   const [enabling, setEnabling] = useState(false);
@@ -270,7 +273,10 @@ export function CompanionApp() {
           <span className="companion-brand__mark">IM</span>
           <span className="companion-brand__type">iphone-mock</span>
         </div>
-        <span className="companion-header__label">MOTION COMPANION</span>
+        <div className="companion-header__actions">
+          <span className="companion-header__label">MOTION COMPANION</span>
+          <ThemeToggle theme={theme} onThemeChange={setTheme} />
+        </div>
       </header>
 
       <section className="companion-intro">

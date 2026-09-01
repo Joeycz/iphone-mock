@@ -1,20 +1,8 @@
 import * as THREE from "three";
 import { makeScreenMaterial } from "./ScreenMaterial";
+import { PHONE_17_PRO_MAX } from "./phoneSpecs";
 
-/** v1 is locked to `61`. 63 / 67 mm-class sizes are documented only. */
-export const PHONE_61 = {
-  bodyW: 71.5e-3,
-  bodyH: 147.6e-3,
-  bodyD: 8.25e-3,
-  screenW: 62.3e-3,
-  screenH: 134.9e-3,
-  islandW: 19.97e-3,
-  islandH: 5.86e-3,
-  islandTop: 1.74e-3,
-  frontGlassZ: 4.125e-3,
-  screenZ: 4.275e-3,
-  islandZ: 4.325e-3,
-} as const;
+export { PHONE_17_PRO_MAX, PHONE_61 } from "./phoneSpecs";
 
 const BODY_FACE_R = 11e-3;
 const BODY_EDGE_R = 3.6e-3;
@@ -117,11 +105,12 @@ export const ProceduralPhone = {
     group.name = "Phone";
 
     const bodyMat = new THREE.MeshPhysicalMaterial({
-      color: 0x8b8e92,
-      metalness: 0.9,
-      roughness: 0.28,
-      clearcoat: 0.4,
+      color: 0xe85b20,
+      metalness: 0.72,
+      roughness: 0.31,
+      clearcoat: 0.25,
       clearcoatRoughness: 0.22,
+      envMapIntensity: 0.62,
     });
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: 0x141518,
@@ -164,9 +153,9 @@ export const ProceduralPhone = {
     const body = mesh(
       "Body",
       extrudeRoundedBox(
-        PHONE_61.bodyW,
-        PHONE_61.bodyH,
-        PHONE_61.bodyD,
+        PHONE_17_PRO_MAX.bodyW,
+        PHONE_17_PRO_MAX.bodyH,
+        PHONE_17_PRO_MAX.bodyD,
         BODY_FACE_R,
         BODY_EDGE_R,
         8,
@@ -181,8 +170,8 @@ export const ProceduralPhone = {
     const glass = mesh(
       "FrontGlass",
       extrudeRoundedBox(
-        PHONE_61.bodyW - glassInset * 2,
-        PHONE_61.bodyH - glassInset * 2,
+        PHONE_17_PRO_MAX.bodyW - glassInset * 2,
+        PHONE_17_PRO_MAX.bodyH - glassInset * 2,
         glassT,
         BODY_FACE_R - glassInset,
         0.12e-3,
@@ -191,24 +180,24 @@ export const ProceduralPhone = {
       ),
       glassMat,
     );
-    glass.position.z = PHONE_61.frontGlassZ + GLASS_Z_EPS - glassT / 2;
+    glass.position.z = PHONE_17_PRO_MAX.frontGlassZ + GLASS_Z_EPS - glassT / 2;
     group.add(glass);
 
-    const screen = mesh("Screen", new THREE.PlaneGeometry(PHONE_61.screenW, PHONE_61.screenH), screenMat);
-    screen.position.z = PHONE_61.screenZ;
+    const screen = mesh("Screen", new THREE.PlaneGeometry(PHONE_17_PRO_MAX.screenW, PHONE_17_PRO_MAX.screenH), screenMat);
+    screen.position.z = PHONE_17_PRO_MAX.screenZ;
     screen.renderOrder = 1;
     group.add(screen);
 
     const islandT = 0.22e-3;
     const island = mesh(
       "Island",
-      extrudePlate(stadiumShape(PHONE_61.islandW, PHONE_61.islandH), islandT, 10),
+      extrudePlate(stadiumShape(PHONE_17_PRO_MAX.islandW, PHONE_17_PRO_MAX.islandH), islandT, 10),
       islandMat,
     );
     island.position.set(
       0,
-      PHONE_61.screenH / 2 - PHONE_61.islandTop - PHONE_61.islandH / 2,
-      PHONE_61.islandZ,
+      PHONE_17_PRO_MAX.screenH / 2 - PHONE_17_PRO_MAX.islandTop - PHONE_17_PRO_MAX.islandH / 2,
+      PHONE_17_PRO_MAX.islandZ,
     );
     island.renderOrder = 2;
     group.add(island);
@@ -229,19 +218,33 @@ function buildCameraBump(
   const bump = new THREE.Group();
   bump.name = "CameraBump";
 
-  const plateW = 38.5e-3;
-  const plateH = 38.5e-3;
-  const plateD = 2.3e-3;
+  const plateW = 70.5e-3;
+  const plateH = 40e-3;
+  const plateD = 1.9e-3;
   const plate = mesh(
     "BumpPlate",
-    extrudeRoundedBox(plateW, plateH, plateD, 8.5e-3, 0.7e-3, 6, 1),
+    extrudeRoundedBox(plateW, plateH, plateD, 8.5e-3, 0.7e-3, 8, 2),
     bodyMat,
   );
-  const backZ = -PHONE_61.bodyD / 2;
+  const backZ = -PHONE_17_PRO_MAX.bodyD / 2;
   plate.position.z = backZ - plateD / 2;
   bump.add(plate);
 
-  const lensZ = backZ - plateD - 0.18e-3;
+  const glassPlate = mesh(
+    "CameraPlateGlass",
+    extrudeRoundedBox(63e-3, 33.5e-3, 0.35e-3, 7.3e-3, 0.2e-3, 8, 1),
+    new THREE.MeshPhysicalMaterial({
+      color: 0x15171c,
+      metalness: 0.35,
+      roughness: 0.12,
+      clearcoat: 0.8,
+      clearcoatRoughness: 0.08,
+    }),
+  );
+  glassPlate.position.z = backZ - plateD - 0.18e-3;
+  bump.add(glassPlate);
+
+  const lensZ = backZ - plateD - 0.48e-3;
   const addLens = (name: string, x: number, y: number, radius: number) => {
     const ring = mesh(name, new THREE.CylinderGeometry(radius, radius, 0.55e-3, 18), ringMat);
     ring.rotation.x = Math.PI / 2;
@@ -257,17 +260,23 @@ function buildCameraBump(
     bump.add(glass);
   };
 
-  const cx = PHONE_61.bodyW / 2 - plateW / 2 - 2.4e-3;
-  const cy = PHONE_61.bodyH / 2 - plateH / 2 - 2.6e-3;
+  const cx = 0;
+  const cy = PHONE_17_PRO_MAX.bodyH / 2 - plateH / 2 - 3.2e-3;
   bump.position.set(cx, cy, 0);
 
-  addLens("LensWide", -7.2e-3, 7.2e-3, 6.2e-3);
-  addLens("LensTele", 7.2e-3, -7.2e-3, 5.4e-3);
+  addLens("LensWide", -17e-3, 8.8e-3, 6.6e-3);
+  addLens("LensUltraWide", 0.5e-3, 8.8e-3, 6.1e-3);
+  addLens("LensTele", -17e-3, -8.8e-3, 5.8e-3);
 
-  const flash = mesh("Flash", new THREE.CircleGeometry(1.7e-3, 12), flashMat);
-  flash.position.set(7.2e-3, 7.4e-3, lensZ);
+  const flash = mesh("Flash", new THREE.CircleGeometry(2.2e-3, 16), flashMat);
+  flash.position.set(16.5e-3, 7.8e-3, lensZ);
   flash.rotation.y = Math.PI;
   bump.add(flash);
+
+  const lidar = mesh("LiDAR", new THREE.CircleGeometry(2.9e-3, 16), glassMat);
+  lidar.position.set(16.5e-3, -7.8e-3, lensZ);
+  lidar.rotation.y = Math.PI;
+  bump.add(lidar);
 
   return bump;
 }
@@ -280,11 +289,12 @@ function buildButtons(bodyMat: THREE.Material): THREE.Group {
     const thick = 0.65e-3;
     const depth = 2.6e-3;
     const btn = mesh(name, new THREE.BoxGeometry(thick, length, depth), bodyMat);
-    btn.position.set(xSign * (PHONE_61.bodyW / 2 + thick / 2 - 0.12e-3), y, 0);
+    btn.position.set(xSign * (PHONE_17_PRO_MAX.bodyW / 2 + thick / 2 - 0.12e-3), y, 0);
     buttons.add(btn);
   };
 
   makeBtn("Power", 1, 22e-3, 16e-3);
+  makeBtn("CameraControl", 1, -25e-3, 15e-3);
   makeBtn("VolumeUp", -1, 28e-3, 10e-3);
   makeBtn("VolumeDown", -1, 15e-3, 10e-3);
   makeBtn("Action", -1, 48e-3, 6.5e-3);

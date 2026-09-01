@@ -3,7 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#e7e4dc" />
+    <meta name="theme-color" content="#0b0f12" />
+    <script>
+      (() => {
+        try {
+          document.documentElement.dataset.theme = localStorage.getItem("iphone-mock.theme") === "light" ? "light" : "dark";
+        } catch {
+          document.documentElement.dataset.theme = "dark";
+        }
+      })();
+    </script>
     <title>iphone-mock studio</title>
   </head>
   <body>

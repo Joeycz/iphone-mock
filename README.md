@@ -4,6 +4,8 @@
 
 在 Mac 浏览器里渲染一台程序化的现代直板机：同一局域网内 iPhone Safari 负责陀螺仪，USB 屏幕预览把**手机上正在看的任意页面**贴到 3D 屏幕上，再把 1920×1080 画布录成片子。
 
+当前 hero 机模为 **iPhone 17 Pro Max · Cosmic Orange**：使用本地 GLB 网格和内嵌 PBR 材质，动态屏幕仍由摄影棚 Shader 驱动；不是 Apple 官方 CAD 或授权模型。规格参考 [Apple Technical Specifications](https://www.apple.com/iphone-17-pro/specs/)，模型署名见 [`public/models/iphone-17-pro-max/ATTRIBUTION.txt`](public/models/iphone-17-pro-max/ATTRIBUTION.txt)。
+
 - 无账号、无云中继、无遥测
 - 产品形态就是 `npm run dev`
 - 不是 Rotato / OpenMock 那种关键帧广告工具，也不是官方 Apple 模型

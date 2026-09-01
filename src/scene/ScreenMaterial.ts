@@ -1,12 +1,13 @@
 import * as THREE from "three";
+import { PHONE_17_PRO_MAX } from "./phoneSpecs";
 
 export const SCREEN_UNIFORMS = {
   uMap: { value: null as THREE.Texture | null },
-  uContentAspect: { value: 62.3 / 134.9 }, // 占位；driver.attach 必须覆盖为 width/height
-  uScreenSizeMm: { value: new THREE.Vector2(62.3, 134.9) },
-  uRadiusMm: { value: 8.72 },
-  uIslandSizeMm: { value: new THREE.Vector2(19.97, 5.86) },
-  uIslandTopMm: { value: 1.74 },
+  uContentAspect: { value: PHONE_17_PRO_MAX.screenW / PHONE_17_PRO_MAX.screenH }, // 占位；driver.attach 必须覆盖为 width/height
+  uScreenSizeMm: { value: new THREE.Vector2(PHONE_17_PRO_MAX.screenW * 1000, PHONE_17_PRO_MAX.screenH * 1000) },
+  uRadiusMm: { value: PHONE_17_PRO_MAX.screenRadius * 1000 },
+  uIslandSizeMm: { value: new THREE.Vector2(PHONE_17_PRO_MAX.islandW * 1000, PHONE_17_PRO_MAX.islandH * 1000) },
+  uIslandTopMm: { value: PHONE_17_PRO_MAX.islandTop * 1000 },
   uCover: { value: 1 }, // 1 cover（产品 UI 铺满，默认）, 0 contain
   uLetterbox: { value: new THREE.Color("#000000") },
   uUvRect: { value: new THREE.Vector4(0, 0, 1, 1) }, // v2 crop，默认全图
@@ -168,7 +169,7 @@ export function bindScreenPlaceholder(mesh: THREE.Mesh): THREE.DataTexture {
   const tex = new THREE.DataTexture(new Uint8Array([8, 8, 10, 255]), 1, 1);
   tex.needsUpdate = true;
   applyScreenTexture(mesh, tex);
-  writeContentAspect(mesh, 62.3, 134.9);
+  writeContentAspect(mesh, PHONE_17_PRO_MAX.screenW, PHONE_17_PRO_MAX.screenH);
   return tex;
 }
 

@@ -16,9 +16,9 @@ import {
   setUvRect,
   uvRectCropAspect,
 } from "../src/scene/ScreenMaterial";
-import { PHONE_61, ProceduralPhone } from "../src/scene/ProceduralPhone";
+import { PHONE_17_PRO_MAX, ProceduralPhone } from "../src/scene/ProceduralPhone";
 
-const SCREEN_ASPECT = 62.3 / 134.9;
+const SCREEN_ASPECT = PHONE_17_PRO_MAX.screenW / PHONE_17_PRO_MAX.screenH;
 const CA_16_9 = 16 / 9;
 
 function walkFiles(dir: string): string[] {
@@ -28,7 +28,7 @@ function walkFiles(dir: string): string[] {
   });
 }
 
-describe("cover/contain 16:9 vs 61 screen", () => {
+describe("cover/contain 16:9 vs 17 Pro Max screen", () => {
   it("cover crops left/right and maps y to the full content height", () => {
     const scale = screenContentScale(CA_16_9, SCREEN_ASPECT, true);
     expect(scale.x).toBeGreaterThan(1);
@@ -153,7 +153,7 @@ describe("ScreenMaterial", () => {
     const placeholder = bindScreenPlaceholder(mesh);
     expect(mat.uniforms.uMap.value).toBe(placeholder);
     expect(mat.uniforms.uDecodeVideo.value).toBe(0);
-    expect(mat.uniforms.uContentAspect.value).toBeCloseTo(62.3 / 134.9, 10);
+    expect(mat.uniforms.uContentAspect.value).toBeCloseTo(SCREEN_ASPECT, 10);
     placeholder.dispose();
 
     setUvRect(mesh, [0.1, 0.2, 0.8, 0.9]);
@@ -169,7 +169,7 @@ describe("procedural Screen mesh", () => {
     expect(screen.material).toBeInstanceOf(THREE.ShaderMaterial);
     expect(screen.material).not.toBeInstanceOf(THREE.RawShaderMaterial);
     expect((screen.material as THREE.ShaderMaterial).toneMapped).toBe(false);
-    expect(screen.position.z).toBeCloseTo(PHONE_61.screenZ, 8);
+    expect(screen.position.z).toBeCloseTo(PHONE_17_PRO_MAX.screenZ, 8);
 
     const island = group.getObjectByName("Island") as THREE.Mesh;
     expect(island.position.z - screen.position.z).toBeCloseTo(0.05e-3, 8);

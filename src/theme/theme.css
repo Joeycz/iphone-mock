@@ -1,0 +1,38 @@
+.theme-toggle {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(42px, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--theme-toggle-bg);
+  box-shadow: var(--theme-toggle-shadow);
+}
+
+.theme-toggle button {
+  min-height: 28px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 750;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.theme-toggle button[aria-pressed="true"] {
+  background: var(--theme-toggle-active-bg);
+  color: var(--theme-toggle-active-ink);
+}
+
+.theme-toggle button:hover:not([aria-pressed="true"]) {
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle button {
+    transition: none;
+  }
+}

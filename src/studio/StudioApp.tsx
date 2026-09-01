@@ -4,6 +4,8 @@ import { connectStudioSocket, type StudioConnection } from "../net/studioSocket"
 import type { RelativeMode } from "../pose/calibrate";
 import { DEFAULT_AV_DELAY_MS } from "../pose/delayBuffer";
 import { createPhonePoseStore, ingestPose } from "../scene/phonePoseStore";
+import { ThemeToggle } from "../theme/ThemeToggle";
+import { useTheme } from "../theme/theme";
 import { StudioCanvas } from "./StudioCanvas";
 import { PairingPanel } from "./hud/PairingPanel";
 import { PoseDebugPanel } from "./hud/PoseDebugPanel";
@@ -54,6 +56,7 @@ const EMPTY_HUD: PoseHud = {
 };
 
 export function StudioApp() {
+  const { theme, setTheme } = useTheme();
   const [roomId] = useState(readStudioRoomId);
   const [status, setStatus] = useState("connecting");
   const [studioConnected, setStudioConnected] = useState(false);
@@ -185,7 +188,7 @@ export function StudioApp() {
   return (
     <main className="studio-shell">
       <div className="studio-grid" aria-hidden="true" />
-      <StudioCanvas poseStore={poseStore} phoneConnected={phoneConnected} poseHz={hud.poseHz} />
+      <StudioCanvas theme={theme} poseStore={poseStore} phoneConnected={phoneConnected} poseHz={hud.poseHz} />
       <div className="studio-ui">
         <header className="studio-header">
           <div className="brand-lockup">
@@ -193,6 +196,7 @@ export function StudioApp() {
             <div>
               <div className="eyebrow">LOCAL DEVICE STUDIO</div>
               <h1>iphone-mock</h1>
+              <div className="brand-lockup__model">iPhone 17 Pro Max <span>· Cosmic Orange</span></div>
             </div>
           </div>
           <div className="studio-header__mode">
@@ -201,6 +205,7 @@ export function StudioApp() {
             <span className="studio-header__divider" />
             <span>1920 × 1080</span>
           </div>
+          <ThemeToggle theme={theme} onThemeChange={setTheme} className="studio-theme-toggle" />
         </header>
 
         <div className="studio-panel studio-panel--pairing">

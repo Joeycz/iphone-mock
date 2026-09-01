@@ -1,4 +1,24 @@
-:root {
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0b0f12;
+  --ink: #f1f0ea;
+  --muted: #929ca1;
+  --line: rgba(218, 229, 231, 0.16);
+  --card: rgba(18, 24, 28, 0.94);
+  --teal: #2bb5b7;
+  --teal-dark: #73d4d2;
+  --yellow: #ddb83f;
+  --pink: #e36691;
+  --companion-halo: rgba(72, 104, 111, 0.16);
+  --companion-grid-line: rgba(178, 201, 205, 0.065);
+  --theme-toggle-bg: rgba(255, 255, 255, 0.035);
+  --theme-toggle-active-bg: #eceeea;
+  --theme-toggle-active-ink: #111619;
+  --theme-toggle-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+}
+
+:root[data-theme="light"] {
   color-scheme: light;
   --paper: #e7e4dc;
   --ink: #20262d;
@@ -9,6 +29,12 @@
   --teal-dark: #075f64;
   --yellow: #e9c638;
   --pink: #ca4776;
+  --companion-halo: rgba(255, 255, 255, 0.5);
+  --companion-grid-line: rgba(40, 48, 49, 0.08);
+  --theme-toggle-bg: rgba(255, 255, 255, 0.28);
+  --theme-toggle-active-bg: #20262d;
+  --theme-toggle-active-ink: #f7f4eb;
+  --theme-toggle-shadow: 0 8px 20px rgba(50, 55, 55, 0.08);
 }
 
 html,
@@ -48,7 +74,7 @@ button:focus-visible {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 12%, rgba(255, 255, 255, 0.5), transparent 32%);
+  background: radial-gradient(circle at 50% 12%, var(--companion-halo), transparent 32%);
   content: "";
 }
 
@@ -58,7 +84,7 @@ button:focus-visible {
   z-index: 0;
   pointer-events: none;
   opacity: 0.42;
-  background-image: linear-gradient(rgba(40, 48, 49, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(40, 48, 49, 0.08) 1px, transparent 1px);
+  background-image: linear-gradient(var(--companion-grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--companion-grid-line) 1px, transparent 1px);
   background-size: 36px 36px;
   mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.28));
 }
@@ -79,6 +105,16 @@ button:focus-visible {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 36px;
+}
+
+.companion-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.companion-header .theme-toggle button {
+  min-height: 32px;
 }
 
 .companion-brand {
@@ -348,6 +384,55 @@ button:focus-visible {
 
 .companion-telemetry {
   grid-template-columns: repeat(4, 1fr);
+}
+
+.companion-shell,
+.companion-card,
+.companion-session,
+.companion-signal__grid > div,
+.companion-telemetry > div {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+:root[data-theme="dark"] .companion-brand__mark {
+  background: #eceeea;
+  color: #111619;
+}
+
+:root[data-theme="dark"] .companion-session,
+:root[data-theme="dark"] .companion-button--secondary,
+:root[data-theme="dark"] .companion-signal__grid > div,
+:root[data-theme="dark"] .companion-telemetry > div {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+:root[data-theme="dark"] .companion-card {
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.34), 0 2px 5px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme="dark"] .companion-card__badge {
+  border-color: rgba(43, 181, 183, 0.4);
+}
+
+:root[data-theme="dark"] .status-dot {
+  border-color: rgba(229, 236, 237, 0.3);
+  background: #5c666b;
+}
+
+:root[data-theme="dark"] .status-dot--live {
+  border-color: rgba(43, 181, 183, 0.38);
+  background: var(--teal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .companion-shell,
+  .companion-card,
+  .companion-session,
+  .companion-signal__grid > div,
+  .companion-telemetry > div {
+    transition: none;
+  }
 }
 
 @media (max-width: 380px) {
