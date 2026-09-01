@@ -24,12 +24,10 @@ export function DrawingBufferProbe({ onSize }: { onSize: (width: number, height:
 export function DrawingBufferHud({ width, height }: { width: number; height: number }) {
   const ok = width === 1920 && height === 1080;
   return (
-    <div
-      className={ok ? "stats-hud" : "stats-hud stats-hud--warn"}
-      style={{ pointerEvents: "none" }}
-    >
-      drawingBuffer {width}×{height}
-      {!ok && <div>expected 1920×1080</div>}
+    <div className={ok ? "drawing-buffer-hud" : "drawing-buffer-hud drawing-buffer-hud--warn"}>
+      <span>RENDER TARGET</span>
+      <strong>{width ? `${width} × ${height}` : "CHECKING…"}</strong>
+      {!ok && width > 0 && <small>expected 1920 × 1080</small>}
     </div>
   );
 }
@@ -65,27 +63,39 @@ export function StatsHud({
 }: StatsHudProps) {
   const hzWarn = phoneConnected && poseHz < 15;
   return (
-    <aside
-      style={{
-        fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-        fontSize: 13,
-        lineHeight: 1.45,
-        marginTop: 16,
-        padding: 12,
-        background: "#111",
-        color: "#eee",
-        maxWidth: 420,
-      }}
-    >
-      <div>status {status === "replaced" ? "被替换" : status}</div>
-      <div>studioConnected {String(studioConnected)}</div>
-      <div>phoneConnected {String(phoneConnected)}</div>
-      <div>
-        α {fmt(alpha)}　β {fmt(beta)}　γ {fmt(gamma)}　orient {fmt(orient)}
+    <aside className="stats-hud">
+      <div className="stats-hud__header">
+        <div>
+          <div className="eyebrow">LIVE SIGNAL</div>
+          <strong>{phoneConnected ? "PHONE LINKED" : "WAITING FOR PHONE"}</strong>
+        </div>
+        <span className={phoneConnected ? "status-dot status-dot--live" : "status-dot"} />
       </div>
-      <div style={{ color: hzWarn ? "#e6b422" : undefined }}>poseHz {poseHz.toFixed(0)}</div>
-      <div>
-        avDelayMs {Math.round(avDelayMs)} · liveCapture {String(liveCapture)}
+      <div className="stats-hud__metrics">
+        <div>
+          <span>POSE RATE</span>
+          <strong className={hzWarn ? "stats-hud__value stats-hud__value--warn" : "stats-hud__value"}>
+            {phoneConnected ? `${poseHz.toFixed(0)} Hz` : "—"}
+          </strong>
+        </div>
+        <div>
+          <span>SCREEN</span>
+          <strong>{liveCapture ? "LIVE" : "DEMO"}</strong>
+        </div>
+        <div>
+          <span>LATENCY</span>
+          <strong>{Math.round(avDelayMs)} ms</strong>
+        </div>
+      </div>
+      <div className="stats-hud__telemetry">
+        <span>α {fmt(alpha)}</span>
+        <span>β {fmt(beta)}</span>
+        <span>γ {fmt(gamma)}</span>
+        <span>ORIENT {fmt(orient)}</span>
+      </div>
+      <div className="stats-hud__footer">
+        <span className={studioConnected ? "status-dot status-dot--live" : "status-dot"} />
+        <span>{status === "replaced" ? "连接被替换" : status === "hello_ok" ? "STUDIO ONLINE" : "CONNECTING…"}</span>
       </div>
     </aside>
   );

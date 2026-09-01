@@ -108,9 +108,14 @@ export function RecordBar({ renderer }: { renderer: WebGLRenderer | null }) {
 
   return (
     <div className={warnHidden ? "record-bar record-bar--warn" : "record-bar"}>
-      <div className="record-bar__title">Record</div>
-      <div className="record-bar__mime">{mime || "mime —"}</div>
+      <div className="record-bar__status">
+        <span className="record-bar__signal" />
+        <span className="record-bar__title">RECORD</span>
+        <span className="record-bar__state">{recording ? "CAPTURING" : "READY"}</span>
+      </div>
+      <div className="record-bar__mime">{mime || "encoding —"}</div>
       <button
+        className="button button--record"
         type="button"
         data-recording={recording ? "true" : "false"}
         disabled={!renderer || busy}
@@ -121,7 +126,7 @@ export function RecordBar({ renderer }: { renderer: WebGLRenderer | null }) {
       >
         {recording ? "Stop" : "Start"}
       </button>
-      <p className="record-bar__hint">录制时不要把棚标签切到后台</p>
+      <p className="record-bar__hint record-bar__hint--static">录制时不要把棚标签切到后台 · 目标 1080p · 30 fps</p>
       {warnHidden ? <p className="record-bar__hint">棚标签已切到后台，captureStream 会停帧</p> : null}
       {lastName ? <div className="record-bar__mime">{lastName}</div> : null}
       {error ? <p className="record-bar__hint">{error}</p> : null}

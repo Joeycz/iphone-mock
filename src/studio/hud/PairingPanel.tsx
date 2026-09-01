@@ -124,10 +124,10 @@ export function PairingPanel({ roomId }: { roomId: string }) {
   const httpsOk = typeof location === "undefined" || location.protocol === "https:";
 
   return (
-    <section style={{ fontFamily: "sans-serif", maxWidth: 720 }}>
-      <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
-        <label>
-          LAN IP{" "}
+    <section className="pairing-panel">
+      <div className="pairing-panel__meta">
+        <label className="pairing-panel__field">
+          <span className="pairing-panel__field-label">LAN IP</span>
           {lan && lan.ips.length > 1 ? (
             <select value={host} onChange={(e) => setHost(e.target.value)}>
               {lan.ips.map((ip) => (
@@ -140,27 +140,28 @@ export function PairingPanel({ roomId }: { roomId: string }) {
             <code>{host || "—"}</code>
           )}
         </label>
-        <span>
-          roomId <code>{roomId}</code>
+        <span className="pairing-panel__field">
+          <span className="pairing-panel__field-label">ROOM</span>
+          <code>{roomId}</code>
         </span>
       </div>
 
-      {!lan ? <p>正在读取局域网地址…</p> : null}
+      {!lan ? <p className="pairing-panel__message pairing-panel__message--info">正在读取局域网地址…</p> : null}
       {lan && lan.ips.length === 0 ? (
-        <p>
+        <p className="pairing-panel__message pairing-panel__message--warn">
           未发现局域网 IPv4。请用 USB 网络共享或同一 Wi-Fi，然后运行 <code>npm run certs</code>
           。二维码不会使用 localhost。
         </p>
       ) : null}
 
       {selectedMissingFromSan || pageHostMissingFromSan ? (
-        <p>
+        <p className="pairing-panel__message pairing-panel__message--warn">
           当前 IP 不在证书 SAN 中。请运行 <code>npm run certs</code> 并硬刷新。
         </p>
       ) : null}
-      {!httpsOk ? <p>当前页不是 HTTPS，iOS 无法授权陀螺仪；也勿把 https 页连到 ws://。</p> : null}
+      {!httpsOk ? <p className="pairing-panel__message pairing-panel__message--warn">当前页不是 HTTPS，iOS 无法授权陀螺仪；也勿把 https 页连到 ws://。</p> : null}
       {lan && !lan.caOk ? (
-        <p>
+        <p className="pairing-panel__message pairing-panel__message--warn">
           CA 下载站 HTTP :5174 未能启动
           {lan.caError ? `（${lan.caError}）` : ""}
           。请关掉占用该端口的进程后重启 <code>npm run dev</code>。
@@ -168,74 +169,75 @@ export function PairingPanel({ roomId }: { roomId: string }) {
       ) : null}
 
       {!caDone ? (
-        <div style={{ border: "1px solid #ccc", padding: 12, marginBottom: 16 }}>
-          <h2 style={{ marginTop: 0 }}>安装开发证书（首次）</h2>
-          <ol>
-            <li>
-              用 iPhone 扫下面的 <strong>HTTP</strong> 码，打开 <code>{urls.ca ?? "http://$LAN:5174/"}</code>
-              ，下载 <code>mkcert-rootCA.cer</code>。
-            </li>
-            <li>设置 → 已下载描述文件 → 安装。</li>
-            <li>设置 → 通用 → 关于本机 → 证书信任设置 → 打开完全信任。</li>
-            <li>再扫右侧/下方的 HTTPS 伴侣码，点「启用运动传感器」。若弹出「本地网络」必须允许。</li>
-          </ol>
-          <canvas ref={caQrRef} width={192} height={192} style={{ width: 192, height: 192 }} />
-          <p>
-            <button type="button" onClick={() => markCaDone(true)}>
-              我已装过 CA
-            </button>
-          </p>
+        <div className="pairing-panel__onboarding">
+          <div className="pairing-panel__section-head">
+            <div>
+              <div className="eyebrow">FIRST RUN</div>
+              <h2>信任这台 Mac</h2>
+            </div>
+            <span className="pairing-panel__tag">A · CERTIFICATE</span>
+          </div>
+          <div className="pairing-panel__onboarding-body">
+            <canvas className="pairing-panel__qr pairing-panel__qr--small" ref={caQrRef} width={192} height={192} aria-label="开发证书二维码" />
+            <ol>
+              <li>扫描 HTTP 码，下载 <code>mkcert-rootCA.cer</code>。</li>
+              <li>安装描述文件，并打开「完全信任」。</li>
+              <li>再扫描右侧的伴侣码。</li>
+            </ol>
+          </div>
+          <button className="button button--secondary pairing-panel__confirm" type="button" onClick={() => markCaDone(true)}>
+            我已安装证书
+          </button>
         </div>
       ) : (
-        <p>
-          <button type="button" onClick={() => markCaDone(false)}>
-            重新显示 CA 向导
+        <div className="pairing-panel__trusted">
+          <span className="status-dot status-dot--live" />
+          <span>证书已标记为安装</span>
+          <button className="button-link" type="button" onClick={() => markCaDone(false)}>
+            重新显示向导
           </button>
-        </p>
+        </div>
       )}
 
-      <div>
-        <h2>伴侣页二维码</h2>
+      <div className="pairing-panel__phone">
+        <div className="pairing-panel__section-head">
+          <div>
+            <div className="eyebrow">SECOND STEP</div>
+            <h2>连接 iPhone</h2>
+          </div>
+          <span className="pairing-panel__tag pairing-panel__tag--accent">B · MOTION LINK</span>
+        </div>
         {urls.phone ? (
-          <>
-            <canvas ref={phoneQrRef} width={192} height={192} style={{ width: 192, height: 192 }} />
-            <p>
-              <code style={{ wordBreak: "break-all" }}>{urls.phone}</code>
+          <div className="pairing-panel__phone-body">
+            <canvas className="pairing-panel__qr" ref={phoneQrRef} width={192} height={192} aria-label="iPhone 伴侣页二维码" />
+            <div className="pairing-panel__phone-copy">
+              <p>用 iPhone 扫码打开伴侣页，点「启用运动传感器」。</p>
+              <code>{urls.phone}</code>
               <button
+                className="button button--secondary"
                 type="button"
-                style={{ marginLeft: 8 }}
                 onClick={() => {
                   if (urls.phone) void navigator.clipboard.writeText(urls.phone);
                 }}
               >
-                复制
+                复制链接
               </button>
-            </p>
-          </>
+            </div>
+          </div>
         ) : (
-          <p>没有可用的局域网地址，无法生成二维码（不会回退到 localhost）。</p>
+          <p className="pairing-panel__message pairing-panel__message--warn">没有可用的局域网地址，无法生成二维码。</p>
         )}
-        <p>Safari 打开后点「启用运动传感器」。请按你想要的起始握持拿好，回到电脑点校准。</p>
-        <p>
-          Safari 一离开前台姿态就会停。要边用任意 App 边转 3D：Xcode 打开{" "}
-          <code>ios/Companion</code>，装到 iPhone，把上面这条 URL 贴进原生伴侣再连接。
-        </p>
+        <p className="pairing-panel__tip">拿好手机后，回到这里点击「校准」。</p>
+        <details className="pairing-panel__details">
+          <summary>连接失败？打开排查清单</summary>
+          <ul>
+            <li>证书 SAN 不含当前 IP → <code>npm run certs</code> + 硬刷新。</li>
+            <li>确保 iOS 已打开本地网络权限和完全信任。</li>
+            <li>关闭 VPN / Private Relay，避免访客网络隔离。</li>
+            <li>二维码不能含 localhost；混合内容也会被拒绝。</li>
+          </ul>
+        </details>
       </div>
-
-      <details>
-        <summary>连接失败诊断</summary>
-        <ul>
-          <li>证书 SAN 不含当前 IP → <code>npm run certs</code> + 硬刷新。</li>
-          <li>描述文件已装但未打开「完全信任」。</li>
-          <li>iOS 14+ 本地网络权限被拒（设置里给 Safari / 该页打开）。</li>
-          <li>macOS 应用防火墙拦截 Node（系统设置 → 网络 → 防火墙）。</li>
-          <li>iCloud 专用代理 / Private Relay、公司 VPN 把 LAN 流量带走。</li>
-          <li>AP 隔离 / 访客网络。</li>
-          <li>QR 含 localhost → 本页 bug，请报。</li>
-          <li>混合内容：https 页 + <code>ws://</code>。</li>
-          <li>伴侣页 <code>studioConnected=false</code>：服务端丢弃姿态。</li>
-        </ul>
-      </details>
     </section>
   );
 }

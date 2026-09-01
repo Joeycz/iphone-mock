@@ -259,14 +259,34 @@ export function CompanionApp() {
 
   const fmt = (n: number | null) => (n === null ? "—" : n.toFixed(1));
   const granted = perm === "granted";
+  const linked = status === "hello_ok" && studioConnected;
+  const connectionLabel = status === "replaced" ? "被替换" : linked ? "已连接" : "等待摄影棚";
 
   return (
-    <main style={{ padding: 16, maxWidth: 480, boxSizing: "border-box" }}>
-      <h1 style={{ fontSize: 20 }}>iphone-mock 伴侣</h1>
-      {!roomId ? <p>缺少 room 参数，请从棚页扫码。</p> : null}
+    <main className="companion-shell">
+      <div className="companion-grid" aria-hidden="true" />
+      <header className="companion-header">
+        <div className="companion-brand">
+          <span className="companion-brand__mark">IM</span>
+          <span className="companion-brand__type">iphone-mock</span>
+        </div>
+        <span className="companion-header__label">MOTION COMPANION</span>
+      </header>
+
+      <section className="companion-intro">
+        <div className="companion-kicker"><span>01</span> DEVICE LINK</div>
+        <h1>让 iPhone<br /><em>成为姿态遥控器</em></h1>
+        <p>连接摄影棚后，手机的方向会实时驱动 Mac 上的 3D 机模。</p>
+        <div className="companion-session">
+          <span>ROOM</span>
+          <code>{roomId || "MISSING"}</code>
+        </div>
+      </section>
+
+      {!roomId ? <p className="companion-alert companion-alert--warn">缺少 room 参数，请从棚页二维码重新打开。</p> : null}
 
       {!secure ? (
-        <p>
+        <p className="companion-alert companion-alert--warn">
           当前页不是受信任的 HTTPS。请先用 iPhone 打开棚页上的 HTTP CA
           码（:5174），安装并<strong>完全信任</strong> <code>mkcert-rootCA.cer</code>
           ，然后重新扫 HTTPS 伴侣二维码。仅点证书警告里的「继续访问」不够，运动传感器不会授权。
@@ -274,70 +294,86 @@ export function CompanionApp() {
       ) : null}
 
       {perm === "idle" || perm === "denied" || perm === "unsupported" ? (
-        <p>
+        <section className="companion-card companion-connect">
+          <div className="companion-card__head">
+            <div>
+              <div className="companion-kicker"><span>02</span> PERMISSION</div>
+              <h2>启用运动传感器</h2>
+            </div>
+            <span className="companion-card__badge">ONE TAP</span>
+          </div>
+          <p className="companion-card__copy">需要一次点击来获得方向访问权限。拿好手机的起始角度，授权后回到 Mac 点校准。</p>
           <button
+            className="companion-button companion-button--primary"
             type="button"
             onClick={() => void enableMotion()}
             disabled={!roomId || enabling}
-            style={{
-              fontSize: 20,
-              padding: "16px 18px",
-              width: "100%",
-              borderRadius: 12,
-              border: "none",
-              background: "#f2f2f7",
-              color: "#111",
-              fontWeight: 600,
-            }}
           >
             {enabling ? "正在请求权限…" : "启用运动传感器"}
           </button>
-        </p>
+          <div className="companion-card__foot"><span className="status-dot" />权限只在本页使用，不会上传传感器原始数据</div>
+        </section>
       ) : null}
 
-      {perm === "denied" && secure ? (
-        <p>权限被拒。请到「设置 → Safari → 运动与方向访问」打开，或重装描述文件后再试。系统不会再次弹窗。</p>
-      ) : null}
+      {perm === "denied" && secure ? <p className="companion-alert companion-alert--warn">权限被拒。请到「设置 → Safari → 运动与方向访问」打开，或重装描述文件后再试。系统不会再次弹窗。</p> : null}
       {perm === "denied" && !secure ? (
-        <p>权限失败多半是证书未完全信任，而不是运动开关。装好 CA 后重新扫码。</p>
+        <p className="companion-alert companion-alert--warn">权限失败多半是证书未完全信任，而不是运动开关。装好 CA 后重新扫码。</p>
       ) : null}
-      {perm === "unsupported" ? <p>此浏览器不支持 DeviceOrientationEvent。</p> : null}
+      {perm === "unsupported" ? <p className="companion-alert companion-alert--warn">此浏览器不支持 DeviceOrientationEvent。</p> : null}
 
-      <p>studioConnected {String(studioConnected)}</p>
-      <p>phoneConnected {String(phoneConnected)}</p>
-      <p>{studioConnected ? "正在发送" : "棚未连接"}</p>
-      <p>status {statusLabel(status)}</p>
-      {status === "replaced" ? <p>被替换</p> : null}
-
-      {granted && status !== "hello_ok" ? (
-        <p>
-          <button type="button" onClick={() => reconnectRef.current()}>
+      <section className="companion-card companion-signal" aria-live="polite">
+        <div className="companion-card__head">
+          <div>
+            <div className="companion-kicker"><span>03</span> CONNECTION</div>
+            <h2>{connectionLabel}</h2>
+          </div>
+          <span className={linked ? "status-dot status-dot--live" : "status-dot"} />
+        </div>
+        <div className="companion-signal__grid">
+          <div><span>STUDIO</span><strong>{studioConnected ? "ONLINE" : "OFFLINE"}</strong></div>
+          <div><span>THIS PHONE</span><strong>{phoneConnected ? "ONLINE" : "WAITING"}</strong></div>
+          <div><span>STATUS</span><strong>{statusLabel(status).toUpperCase()}</strong></div>
+        </div>
+        <p className="companion-card__copy">{linked ? "姿态正在发送。保持本页在前台，或改用原生伴侣来演示任意 App。" : "等待摄影棚确认连接。请确认 Mac 页面仍在运行，并使用同一个二维码。"}</p>
+        {status === "replaced" ? <p className="companion-alert companion-alert--warn">当前连接被另一个伴侣替换了。</p> : null}
+        {granted && status !== "hello_ok" ? (
+          <button className="companion-button companion-button--secondary" type="button" onClick={() => reconnectRef.current()}>
             重新连接
           </button>
-        </p>
-      ) : null}
+        ) : null}
+      </section>
 
       {granted ? (
-        <>
-          <p style={{ background: "#fff3cd", color: "#3b2f00", padding: 12, borderRadius: 10, fontSize: 14 }}>
+        <section className="companion-card companion-live-card">
+          <div className="companion-card__head">
+            <div>
+              <div className="companion-kicker"><span>04</span> LIVE TELEMETRY</div>
+              <h2>姿态数据</h2>
+            </div>
+            <span className="companion-card__badge">{hud.poseHz.toFixed(0)} HZ</span>
+          </div>
+          <div className="companion-live-card__notice">
             本页必须留在前台。一切走别的 App、回主屏或锁屏，iOS 会停掉运动传感器，3D
             机模就不再跟手。要演示微信等任意页面：用 Xcode 把 <code>ios/Companion</code>{" "}
             装到这台 iPhone，粘贴本页地址，连上后再切走。
-          </p>
-          {holdPortrait ? <p>请竖持手机。横屏时 orient 只显示在 HUD，不进入姿态。</p> : null}
+          </div>
+          {holdPortrait ? <p className="companion-alert companion-alert--warn">请竖持手机。横屏时 orient 只显示在 HUD，不进入姿态。</p> : null}
           <canvas
+            className="companion-pose-glyph"
             ref={canvasRef}
             width={POSE_GLYPH_CSS}
             height={POSE_GLYPH_CSS}
-            style={{ width: POSE_GLYPH_CSS, height: POSE_GLYPH_CSS, display: "block", margin: "12px 0" }}
+            aria-label="手机姿态示意"
           />
-          {aligned ? <p>已对齐</p> : null}
-          <p>
-            α {fmt(hud.alpha)}　β {fmt(hud.beta)}　γ {fmt(hud.gamma)}　orient {fmt(hud.orient)}　Hz{" "}
-            {hud.poseHz.toFixed(0)}
-          </p>
-          <p>请按你想要的起始握持拿好，回到电脑点校准。</p>
-        </>
+          {aligned ? <p className="companion-aligned"><span className="status-dot status-dot--live" />已对齐 · 可以开始录制</p> : null}
+          <div className="companion-telemetry">
+            <div><span>ALPHA</span><strong>{fmt(hud.alpha)}°</strong></div>
+            <div><span>BETA</span><strong>{fmt(hud.beta)}°</strong></div>
+            <div><span>GAMMA</span><strong>{fmt(hud.gamma)}°</strong></div>
+            <div><span>ORIENT</span><strong>{fmt(hud.orient)}°</strong></div>
+          </div>
+          <p className="companion-card__foot"><span className="status-dot status-dot--live" />保持手机解锁并停留在此页，然后回到电脑点「校准」。</p>
+        </section>
       ) : null}
     </main>
   );

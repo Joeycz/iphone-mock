@@ -21,6 +21,11 @@ import { ScreenSourcePanel } from "./hud/ScreenSourcePanel";
 
 const W = 1920;
 const H = 1080;
+const CAMERA_LABELS: Record<CameraPresetName, string> = {
+  front: "Front",
+  threeQuarter: "3/4",
+  lowAngle: "Low",
+};
 
 function stageScale(width: number, height: number): number {
   if (width <= 0 || height <= 0) return 1;
@@ -51,7 +56,7 @@ function StudioScene({
 }) {
   return (
     <>
-      <color attach="background" args={["#12141a"]} />
+      <color attach="background" args={["#e7e4dc"]} />
       <StudioLights />
       <PhoneRig store={poseStore} onScreenMesh={onScreenMesh} />
       <StudioCamera preset={preset} />
@@ -178,16 +183,16 @@ export function StudioCanvas({
   }, []);
 
   return (
-    <div
-      ref={viewportRef}
-      style={{ position: "absolute", inset: 0, overflow: "hidden", display: "grid", placeItems: "center" }}
-    >
+    <div ref={viewportRef} className="studio-canvas">
       <div
         className="stage"
         style={{
+          position: "absolute",
+          top: "50%",
+          left: "50%",
           width: W,
           height: H,
-          transform: `scale(${scale})`,
+          transform: `translate(-50%, -50%) scale(${scale})`,
           transformOrigin: "center center",
         }}
       >
@@ -251,6 +256,7 @@ export function StudioCanvas({
         }}
       />
       <div className="preset-bar">
+        <span className="preset-bar__label">VIEW</span>
         {CAMERA_PRESETS.map((p) => (
           <button
             key={p.name}
@@ -258,7 +264,7 @@ export function StudioCanvas({
             aria-pressed={preset === p.name}
             onClick={() => setPreset(p.name)}
           >
-            {p.name}
+            {CAMERA_LABELS[p.name]}
           </button>
         ))}
       </div>

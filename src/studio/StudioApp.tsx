@@ -183,31 +183,57 @@ export function StudioApp() {
   }, [poseStore]);
 
   return (
-    <main style={{ fontFamily: "sans-serif", padding: 16, position: "relative", minHeight: "100vh" }}>
+    <main className="studio-shell">
+      <div className="studio-grid" aria-hidden="true" />
       <StudioCanvas poseStore={poseStore} phoneConnected={phoneConnected} poseHz={hud.poseHz} />
-      <PoseDebugPanel store={poseStore} onCalibrate={() => connRef.current?.sendCalibrate()} />
-      <div style={{ position: "relative", zIndex: 2 }}>
-      <h1>iphone-mock studio</h1>
-      <PairingPanel roomId={roomId} />
-      {status !== "hello_ok" ? (
-        <p>
-          <button type="button" onClick={() => reconnectRef.current()}>
+      <div className="studio-ui">
+        <header className="studio-header">
+          <div className="brand-lockup">
+            <span className="brand-lockup__mark">IM</span>
+            <div>
+              <div className="eyebrow">LOCAL DEVICE STUDIO</div>
+              <h1>iphone-mock</h1>
+            </div>
+          </div>
+          <div className="studio-header__mode">
+            <span className="status-dot status-dot--live" />
+            <span>LIVE CAPTURE</span>
+            <span className="studio-header__divider" />
+            <span>1920 × 1080</span>
+          </div>
+        </header>
+
+        <div className="studio-panel studio-panel--pairing">
+          <div className="studio-panel__index">01</div>
+          <div className="studio-panel__label">CONNECT DEVICE</div>
+          <PairingPanel roomId={roomId} />
+        </div>
+
+        <StatsHud
+          studioConnected={studioConnected}
+          phoneConnected={phoneConnected}
+          alpha={hud.alpha}
+          beta={hud.beta}
+          gamma={hud.gamma}
+          orient={hud.orient}
+          poseHz={hud.poseHz}
+          status={status}
+          avDelayMs={hud.avDelayMs}
+          liveCapture={hud.liveCapture}
+        />
+
+        <PoseDebugPanel store={poseStore} onCalibrate={() => connRef.current?.sendCalibrate()} />
+
+        {status !== "hello_ok" ? (
+          <button className="studio-reconnect" type="button" onClick={() => reconnectRef.current()}>
             重新连接
           </button>
-        </p>
-      ) : null}
-      <StatsHud
-        studioConnected={studioConnected}
-        phoneConnected={phoneConnected}
-        alpha={hud.alpha}
-        beta={hud.beta}
-        gamma={hud.gamma}
-        orient={hud.orient}
-        poseHz={hud.poseHz}
-        status={status}
-        avDelayMs={hud.avDelayMs}
-        liveCapture={hud.liveCapture}
-      />
+        ) : null}
+      </div>
+      <div className="studio-footer-note">
+        <span>拖动旋转</span>
+        <span className="studio-footer-note__line" />
+        <span>滚轮缩放</span>
       </div>
     </main>
   );
