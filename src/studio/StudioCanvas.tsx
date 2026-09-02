@@ -206,9 +206,10 @@ export function StudioCanvas({
       applyScreenSettings(mesh);
     }
     prev?.dispose();
-    const live = driver instanceof CaptureDriver || driver instanceof RemoteScreenDriver;
+    const capturingUsb = driver instanceof CaptureDriver;
+    const live = capturingUsb || driver instanceof RemoteScreenDriver;
     poseStoreRef.current.liveCapture = live;
-    setCapturing(live);
+    setCapturing(capturingUsb);
     setSource(label);
   }, []);
 

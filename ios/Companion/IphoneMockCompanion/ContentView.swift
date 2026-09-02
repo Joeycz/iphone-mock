@@ -3,33 +3,39 @@ import UIKit
 import ReplayKit
 
 struct BroadcastPickerView: UIViewRepresentable {
+  let onRequest: (Bool) -> Void
+
   func makeUIView(context: Context) -> BroadcastPickerContainer {
-    BroadcastPickerContainer()
+    BroadcastPickerContainer(onRequest: onRequest)
   }
 
-  func updateUIView(_ uiView: BroadcastPickerContainer, context: Context) {}
+  func updateUIView(_ uiView: BroadcastPickerContainer, context: Context) {
+    uiView.onRequest = onRequest
+  }
 }
 
 final class BroadcastPickerContainer: UIView {
   private let visibleButton = UIButton(type: .system)
   private let systemPicker = RPSystemBroadcastPickerView(frame: .zero)
+  var onRequest: (Bool) -> Void
 
-  override init(frame: CGRect) {
-    super.init(frame: frame)
+  init(onRequest: @escaping (Bool) -> Void) {
+    self.onRequest = onRequest
+    super.init(frame: .zero)
 
     visibleButton.configuration = .filled()
     visibleButton.configuration?.title = "开始屏幕广播"
     visibleButton.configuration?.baseBackgroundColor = .systemBlue
     visibleButton.configuration?.baseForegroundColor = .white
     visibleButton.configuration?.cornerStyle = .medium
-    visibleButton.isUserInteractionEnabled = false
-    addSubview(visibleButton)
+    visibleButton.addTarget(self, action: #selector(startBroadcast), for: .touchUpInside)
 
     systemPicker.preferredExtension = "dev.iphonemock.companion.broadcast"
     systemPicker.showsMicrophoneButton = false
-    // Keep Apple's picker as the interactive layer while exposing a stable visual affordance.
-    systemPicker.alpha = 0.02
+    systemPicker.isUserInteractionEnabled = false
+    systemPicker.alpha = 0.001
     addSubview(systemPicker)
+    addSubview(visibleButton)
     accessibilityLabel = "开始屏幕广播"
   }
 
@@ -40,8 +46,28 @@ final class BroadcastPickerContainer: UIView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    visibleButton.frame = bounds
     systemPicker.frame = bounds
+    visibleButton.frame = bounds
+  }
+
+  @objc private func startBroadcast() {
+    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    guard let button = systemButton(in: systemPicker) else {
+      print("[broadcast-picker] system button missing")
+      onRequest(false)
+      return
+    }
+    print("[broadcast-picker] requesting system picker")
+    onRequest(true)
+    button.sendActions(for: .touchUpInside)
+  }
+
+  private func systemButton(in view: UIView) -> UIButton? {
+    for subview in view.subviews {
+      if let button = subview as? UIButton { return button }
+      if let nested = systemButton(in: subview) { return nested }
+    }
+    return nil
   }
 }
 
@@ -49,6 +75,7 @@ struct ContentView: View {
   @StateObject private var session = CompanionSession()
   @State private var urlText = ""
   @State private var showingScanner = false
+  @State private var broadcastStatus: String?
 
   var body: some View {
     NavigationStack {
@@ -91,8 +118,17 @@ struct ContentView: View {
             Text("屏幕广播")
               .font(.headline)
             Spacer()
-            BroadcastPickerView()
+            BroadcastPickerView { available in
+              broadcastStatus = available
+                ? "已请求系统广播选择器…"
+                : "系统广播控件不可用，请重新安装 App。"
+            }
               .frame(width: 160, height: 44)
+          }
+          if let broadcastStatus {
+            Text(broadcastStatus)
+              .font(.footnote)
+              .foregroundStyle(broadcastStatus.hasPrefix("已请求") ? Color.secondary : Color.red)
           }
           Text("点击按钮，在系统弹窗中选择 iphone-mock，然后即可把当前 App 画面传到摄影棚。")
             .font(.footnote)

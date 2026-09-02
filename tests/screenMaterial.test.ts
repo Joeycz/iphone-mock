@@ -241,6 +241,7 @@ describe("screen sources", () => {
     expect(remoteSrc).toMatch(/VideoDecoder/);
     expect(remoteSrc).toMatch(/EncodedVideoChunk/);
     expect(remoteSrc).toMatch(/IMV1/);
+    expect(remoteSrc).toMatch(/waitingForKeyFrame/);
     expect(remoteSrc).toMatch(/wallpaper%20orange_5\.jpeg/);
     const roomSrc = readFileSync(join(process.cwd(), "src/pairing/screenRoom.ts"), "utf8");
     expect(roomSrc).toMatch(/screen_hello/);

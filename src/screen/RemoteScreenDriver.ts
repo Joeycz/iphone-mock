@@ -18,6 +18,7 @@ type EncodedChunk = {
 
 type VideoDecoderLike = {
   decodeQueueSize: number;
+  state: "unconfigured" | "configured" | "closed";
   configure(config: { codec: string; description?: Uint8Array; optimizeForLatency?: boolean }): void;
   decode(chunk: EncodedChunk): void;
   close(): void;
@@ -84,6 +85,8 @@ export class RemoteScreenDriver implements ScreenDriver {
   private chunkCtor: EncodedVideoChunkConstructor | null = null;
   private lastStatus = "";
   private remoteFrameReceived = false;
+  private waitingForKeyFrame = true;
+  private decoderMeta: ScreenMeta | null = null;
 
   constructor(roomId: string, onStatus?: (status: string) => void) {
     this.roomId = roomId;
@@ -96,6 +99,7 @@ export class RemoteScreenDriver implements ScreenDriver {
     this.texture = null;
     this.mesh = mesh;
     this.remoteFrameReceived = false;
+    this.waitingForKeyFrame = true;
     const generation = ++this.generation;
     const canvas = document.createElement("canvas");
     canvas.width = 640;
@@ -110,7 +114,7 @@ export class RemoteScreenDriver implements ScreenDriver {
     this.texture = texture;
     applyScreenTexture(mesh, texture);
     writeContentAspect(mesh, canvas.width, canvas.height);
-    this.loadWallpaper(ctx, generation);
+    this.loadWallpaper(generation);
 
     const decoderCtor = (globalThis as typeof globalThis & { VideoDecoder?: VideoDecoderConstructor }).VideoDecoder;
     const chunkCtor = (globalThis as typeof globalThis & { EncodedVideoChunk?: EncodedVideoChunkConstructor }).EncodedVideoChunk;
@@ -153,8 +157,9 @@ export class RemoteScreenDriver implements ScreenDriver {
     this.mesh = null;
     this.socket?.close();
     this.socket = null;
-    this.decoder?.close();
+    this.closeDecoder();
     this.decoder = null;
+    this.decoderMeta = null;
   }
 
   dispose(): void {
@@ -166,12 +171,12 @@ export class RemoteScreenDriver implements ScreenDriver {
     this.chunkCtor = null;
   }
 
-  private loadWallpaper(ctx: CanvasRenderingContext2D, generation: number): void {
+  private loadWallpaper(generation: number): void {
     const image = new Image();
     image.onload = () => {
       if (generation !== this.generation || this.remoteFrameReceived || !this.canvas || !this.texture) return;
-      this.canvas.width = image.naturalWidth || image.width;
-      this.canvas.height = image.naturalHeight || image.height;
+      const ctx = this.canvas.getContext("2d", { alpha: false });
+      if (!ctx) return;
       ctx.drawImage(image, 0, 0, this.canvas.width, this.canvas.height);
       this.texture.needsUpdate = true;
       if (this.mesh) writeContentAspect(this.mesh, this.canvas.width, this.canvas.height);
@@ -187,19 +192,24 @@ export class RemoteScreenDriver implements ScreenDriver {
       return;
     }
     if (isScreenMeta(parsed)) {
-      this.configureDecoder(parsed);
-      this.reportStatus("已连接，等待屏幕帧");
+      this.decoderMeta = parsed;
+      this.ensureCanvasSize(parsed.width, parsed.height);
+      if (this.configureDecoder(parsed)) this.reportStatus("已连接，等待屏幕关键帧");
     } else if (typeof parsed === "object" && parsed !== null && (parsed as Record<string, unknown>).type === "screen_hello_reject") {
       this.reportStatus(`屏幕连接被拒绝：${String((parsed as Record<string, unknown>).reason ?? "unknown")}`);
     }
   }
 
-  private configureDecoder(meta: ScreenMeta): void {
-    if (!this.decoderCtor) return;
-    this.decoder?.close();
+  private configureDecoder(meta: ScreenMeta): boolean {
+    if (!this.decoderCtor) return false;
+    this.closeDecoder();
     const decoder = new this.decoderCtor({
       output: (frame) => this.renderFrame(frame),
-      error: () => this.reportStatus("手机屏幕视频解码失败"),
+      error: (error) => {
+        if (this.decoder === decoder) this.decoder = null;
+        this.waitingForKeyFrame = true;
+        this.reportStatus(`手机屏幕视频解码失败：${error instanceof Error ? error.message : String(error)}`);
+      },
     });
     try {
       decoder.configure({
@@ -208,18 +218,29 @@ export class RemoteScreenDriver implements ScreenDriver {
         optimizeForLatency: true,
       });
       this.decoder = decoder;
+      this.waitingForKeyFrame = true;
+      return true;
     } catch (error) {
       decoder.close();
       this.reportStatus(`屏幕编码格式不支持：${error instanceof Error ? error.message : String(error)}`);
+      return false;
     }
   }
 
   private handleFrame(bytes: Uint8Array): void {
-    if (!this.decoder || !this.chunkCtor || bytes.byteLength < FRAME_HEADER_BYTES) return;
+    if (!this.chunkCtor || bytes.byteLength < FRAME_HEADER_BYTES) return;
     for (let i = 0; i < FRAME_MAGIC.length; i += 1) {
       if (bytes[i] !== FRAME_MAGIC[i]) return;
     }
     const flags = bytes[4]!;
+    const keyFrame = flags > 0;
+    if (this.waitingForKeyFrame && !keyFrame) return;
+    if (!this.decoder) {
+      if (!keyFrame || !this.decoderMeta || !this.configureDecoder(this.decoderMeta)) return;
+    }
+    const decoder = this.decoder;
+    if (!decoder) return;
+    if (keyFrame) this.waitingForKeyFrame = false;
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const high = view.getUint32(8);
     const low = view.getUint32(12);
@@ -227,32 +248,37 @@ export class RemoteScreenDriver implements ScreenDriver {
     const payload = bytes.subarray(FRAME_HEADER_BYTES);
     if (payload.byteLength === 0) return;
     // Keep latency bounded: a stale delta frame is less useful than the next one.
-    if (this.decoder.decodeQueueSize > 2 && flags === 0) return;
+    if (decoder.decodeQueueSize > 2 && !keyFrame) return;
     try {
-      this.decoder.decode(new this.chunkCtor({
-        type: flags > 0 ? "key" : "delta",
+      decoder.decode(new this.chunkCtor({
+        type: keyFrame ? "key" : "delta",
         timestamp,
         data: payload,
       }));
-    } catch {
-      this.decoder.reset();
+    } catch (error) {
+      this.closeDecoder();
+      this.decoder = null;
+      this.waitingForKeyFrame = true;
+      this.reportStatus(`屏幕帧解码失败，等待下一关键帧：${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
   private renderFrame(frame: DecoderFrame): void {
-    const canvas = this.canvas;
-    const texture = this.texture;
     const mesh = this.mesh;
-    if (!canvas || !texture || !mesh) {
+    const currentCanvas = this.canvas;
+    if (!currentCanvas || !mesh) {
       frame.close();
       return;
     }
     this.remoteFrameReceived = true;
-    const width = frame.displayWidth ?? frame.codedWidth ?? canvas.width;
-    const height = frame.displayHeight ?? frame.codedHeight ?? canvas.height;
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
+    const width = frame.displayWidth ?? frame.codedWidth ?? currentCanvas.width;
+    const height = frame.displayHeight ?? frame.codedHeight ?? currentCanvas.height;
+    this.ensureCanvasSize(width, height);
+    const canvas = this.canvas;
+    const texture = this.texture;
+    if (!canvas || !texture) {
+      frame.close();
+      return;
     }
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) {
@@ -266,9 +292,38 @@ export class RemoteScreenDriver implements ScreenDriver {
     this.reportStatus("LIVE");
   }
 
+  /** WebGL storage is tied to texture dimensions; replace the texture instead of resizing its source canvas in place. */
+  private ensureCanvasSize(width: number, height: number): void {
+    const mesh = this.mesh;
+    const previousCanvas = this.canvas;
+    const previousTexture = this.texture;
+    if (!mesh || !previousCanvas || !previousTexture) return;
+    if (previousCanvas.width === width && previousCanvas.height === height) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) return;
+    ctx.drawImage(previousCanvas, 0, 0, width, height);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    this.canvas = canvas;
+    this.texture = texture;
+    applyScreenTexture(mesh, texture);
+    writeContentAspect(mesh, width, height);
+    previousTexture.dispose();
+  }
+
   private reportStatus(status: string): void {
     if (status === this.lastStatus) return;
     this.lastStatus = status;
     this.onStatus?.(status);
+  }
+
+  private closeDecoder(): void {
+    const decoder = this.decoder;
+    if (!decoder || decoder.state === "closed") return;
+    decoder.close();
   }
 }
