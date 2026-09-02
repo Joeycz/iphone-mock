@@ -29,6 +29,7 @@ final class CompanionSession: ObservableObject {
     lastError = nil
     do {
       let parsed = try parseCompanionURL(raw)
+      saveCompanionEndpoint(host: parsed.host, room: parsed.room)
       try startKeepAlive()
       startSocket(host: parsed.host, room: parsed.room)
       startMotion()

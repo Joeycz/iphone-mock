@@ -22,7 +22,8 @@ function parseLan(data: unknown): LanJson {
 
 function readCaDone(): boolean {
   try {
-    return localStorage.getItem(CA_DONE_KEY) === "1";
+    const stored = localStorage.getItem(CA_DONE_KEY);
+    return stored === null || stored === "1";
   } catch {
     return false;
   }
@@ -172,29 +173,29 @@ export function PairingPanel({ roomId }: { roomId: string }) {
         <div className="pairing-panel__onboarding">
           <div className="pairing-panel__section-head">
             <div>
-              <div className="eyebrow">FIRST RUN</div>
-              <h2>信任这台 Mac</h2>
+              <div className="eyebrow">OPTIONAL · SAFARI FALLBACK</div>
+              <h2>浏览器伴侣证书</h2>
             </div>
             <span className="pairing-panel__tag">A · CERTIFICATE</span>
           </div>
           <div className="pairing-panel__onboarding-body">
             <canvas className="pairing-panel__qr pairing-panel__qr--small" ref={caQrRef} width={192} height={192} aria-label="开发证书二维码" />
             <ol>
-              <li>扫描 HTTP 码，下载 <code>mkcert-rootCA.cer</code>。</li>
+            <li>仅使用 Safari 伴侣页时，扫描 HTTP 码下载 <code>mkcert-rootCA.cer</code>。</li>
               <li>安装描述文件，并打开「完全信任」。</li>
               <li>再扫描右侧的伴侣码。</li>
             </ol>
           </div>
           <button className="button button--secondary pairing-panel__confirm" type="button" onClick={() => markCaDone(true)}>
-            我已安装证书
+            我已安装 / 跳过
           </button>
         </div>
       ) : (
         <div className="pairing-panel__trusted">
           <span className="status-dot status-dot--live" />
-          <span>证书已标记为安装</span>
+          <span>原生 App 主路径无需安装 CA</span>
           <button className="button-link" type="button" onClick={() => markCaDone(false)}>
-            重新显示向导
+            显示 Safari 向导
           </button>
         </div>
       )}
@@ -209,9 +210,9 @@ export function PairingPanel({ roomId }: { roomId: string }) {
         </div>
         {urls.phone ? (
           <div className="pairing-panel__phone-body">
-            <canvas className="pairing-panel__qr" ref={phoneQrRef} width={192} height={192} aria-label="iPhone 伴侣页二维码" />
+            <canvas className="pairing-panel__qr" ref={phoneQrRef} width={192} height={192} aria-label="原生 App 连接二维码" />
             <div className="pairing-panel__phone-copy">
-              <p>用 iPhone 扫码打开伴侣页，点「启用运动传感器」。</p>
+              <p>用原生 iphone-mock App 扫描此码，直接连接摄影棚，不会打开 Safari。</p>
               <code>{urls.phone}</code>
               <button
                 className="button button--secondary"

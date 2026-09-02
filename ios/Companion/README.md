@@ -1,8 +1,8 @@
 # iphone-mock 原生伴侣
 
-Safari 伴侣页一离开前台，iOS 就会停掉 `DeviceOrientationEvent`。要边用微信 / 任意 App 边转 3D 机模，把这个小 App 装到 iPhone 上：它在后台继续发 CoreMotion 姿态。
+这个 App 负责在后台发送 CoreMotion 姿态，并通过 ReplayKit 广播 iPhone 整机屏幕。这样可以边用微信 / 任意 App，边让 Mac 上的 3D 机模实时跟随。
 
-画面仍然走 USB 屏幕预览，本 App 只负责姿态。
+屏幕走局域网 H.264 流，不再依赖 Safari、USB、QuickTime 或 Chrome 窗口采集。
 
 ## 安装
 
@@ -15,14 +15,14 @@ Safari 伴侣页一离开前台，iOS 就会停掉 `DeviceOrientationEvent`。�
 
 ## 使用
 
-1. Mac 上 `npm run dev`，Chrome 打开摄影棚
-2. 复制棚页上的伴侣 URL（`https://<LAN>:5173/phone.html?room=…`）
-3. 在本 App 里粘贴，点 **连接并开始传姿态**
-4. 允许本地网络
-5. 棚里 `poseHz` 有读数后，即可切到任意 App
-6. 回到电脑点 **校准**
-7. 棚里 **打开 iPhone 屏幕预览** + **采集到 3D 屏幕**，选「iphone-mock 屏幕」窗口
+1. Mac 上运行 `npm run dev`，Chrome 打开摄影棚
+2. 在摄影棚的「连接 iPhone」面板显示二维码
+3. 在本 App 点 **扫描摄影棚二维码**，扫描成功后会自动连接并开始传姿态
+4. 允许本地网络；不需要在 Safari 打开二维码链接
+5. App 连接成功后，在 App 内点击系统的 **屏幕广播**按钮，选择 `iphone-mock`
+6. 棚里点击 **连接原生屏幕**，即可接收手机画面
+7. 回到电脑点 **校准**，然后切到任意 App
 
-不要从多任务上滑关掉本 App。控制中心锁屏没关系。
+系统广播开始后不要停止广播；不要从多任务上滑关掉本 App。控制中心锁屏取决于系统版本，若广播停止，重新开始即可。
 
 原生伴侣会顶掉 Safari 伴侣（同一房间只能一个 phone）。

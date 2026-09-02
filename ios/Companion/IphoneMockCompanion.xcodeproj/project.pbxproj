@@ -10,6 +10,12 @@
 		B10000000000000000000001 /* IphoneMockCompanionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000011 /* IphoneMockCompanionApp.swift */; };
 		B10000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* ContentView.swift */; };
 		B10000000000000000000003 /* CompanionSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* CompanionSession.swift */; };
+		B10000000000000000000004 /* CompanionShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* CompanionShared.swift */; };
+		B10000000000000000000005 /* BroadcastSampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000017 /* BroadcastSampleHandler.swift */; };
+		B10000000000000000000006 /* BroadcastTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* BroadcastTransport.swift */; };
+		B10000000000000000000007 /* CompanionShared.swift in Broadcast Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001C /* CompanionShared.swift for BroadcastExtension */; };
+		B10000000000000000000008 /* BroadcastExtension.appex in Embed Extensions */ = {isa = PBXBuildFile; fileRef = B10000000000000000000019 /* BroadcastExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B10000000000000000000009 /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001D /* QRScannerView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -18,10 +24,26 @@
 		B10000000000000000000012 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* CompanionSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionSession.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B10000000000000000000015 /* CompanionShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionShared.swift; sourceTree = "<group>"; };
+		B10000000000000000000016 /* BroadcastTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../IphoneMockCompanion/BroadcastTransport.swift; sourceTree = "<group>"; };
+		B10000000000000000000017 /* BroadcastSampleHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../IphoneMockCompanion/BroadcastSampleHandler.swift; sourceTree = "<group>"; };
+		B10000000000000000000018 /* BroadcastExtension Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B10000000000000000000019 /* BroadcastExtension.appex */ = {isa = PBXFileReference; explicitFileType = "com.apple.product-type.app-extension"; includeInIndex = 0; path = BroadcastExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B1000000000000000000001A /* IphoneMockCompanion.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = IphoneMockCompanion.entitlements; sourceTree = "<group>"; };
+		B1000000000000000000001B /* BroadcastExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BroadcastExtension.entitlements; sourceTree = "<group>"; };
+		B1000000000000000000001C /* CompanionShared.swift for BroadcastExtension */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../IphoneMockCompanion/CompanionShared.swift; sourceTree = "<group>"; };
+		B1000000000000000000001D /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		B10000000000000000000020 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B10000000000000000000023 /* Broadcast Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -35,6 +57,7 @@
 			isa = PBXGroup;
 			children = (
 				B10000000000000000000031 /* IphoneMockCompanion */,
+				B10000000000000000000033 /* BroadcastExtension */,
 				B10000000000000000000032 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -46,6 +69,9 @@
 				B10000000000000000000012 /* ContentView.swift */,
 				B10000000000000000000013 /* CompanionSession.swift */,
 				B10000000000000000000014 /* Info.plist */,
+				B10000000000000000000015 /* CompanionShared.swift */,
+				B1000000000000000000001D /* QRScannerView.swift */,
+				B1000000000000000000001A /* IphoneMockCompanion.entitlements */,
 			);
 			path = IphoneMockCompanion;
 			sourceTree = "<group>";
@@ -58,6 +84,18 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		B10000000000000000000033 /* BroadcastExtension */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000017 /* BroadcastSampleHandler.swift */,
+				B10000000000000000000016 /* BroadcastTransport.swift */,
+				B1000000000000000000001C /* CompanionShared.swift for BroadcastExtension */,
+				B10000000000000000000018 /* BroadcastExtension Info.plist */,
+				B1000000000000000000001B /* BroadcastExtension.entitlements */,
+			);
+			path = BroadcastExtension;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -68,15 +106,34 @@
 				B10000000000000000000021 /* Sources */,
 				B10000000000000000000020 /* Frameworks */,
 				B10000000000000000000022 /* Resources */,
+				B10000000000000000000025 /* Embed Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B10000000000000000000026 /* BroadcastExtension */,
 			);
 			name = IphoneMockCompanion;
 			productName = IphoneMockCompanion;
 			productReference = B10000000000000000000010 /* IphoneMockCompanion.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B10000000000000000000041 /* BroadcastExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B10000000000000000000072 /* Build configuration list for PBXNativeTarget "BroadcastExtension" */;
+			buildPhases = (
+				B10000000000000000000027 /* Broadcast Sources */,
+				B10000000000000000000023 /* Broadcast Frameworks */,
+				B10000000000000000000024 /* Broadcast Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BroadcastExtension;
+			productName = BroadcastExtension;
+			productReference = B10000000000000000000019 /* BroadcastExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -90,6 +147,10 @@
 				TargetAttributes = {
 					B10000000000000000000040 = {
 						CreatedOnToolsVersion = 16.0;
+					};
+					B10000000000000000000041 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = B10000000000000000000040;
 					};
 				};
 			};
@@ -107,6 +168,7 @@
 			projectRoot = "";
 			targets = (
 				B10000000000000000000040 /* IphoneMockCompanion */,
+				B10000000000000000000041 /* BroadcastExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -119,7 +181,28 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B10000000000000000000024 /* Broadcast Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B10000000000000000000025 /* Embed Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B10000000000000000000008 /* BroadcastExtension.appex in Embed Extensions */,
+			);
+			name = "Embed Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		B10000000000000000000021 /* Sources */ = {
@@ -129,10 +212,40 @@
 				B10000000000000000000001 /* IphoneMockCompanionApp.swift in Sources */,
 				B10000000000000000000002 /* ContentView.swift in Sources */,
 				B10000000000000000000003 /* CompanionSession.swift in Sources */,
+				B10000000000000000000004 /* CompanionShared.swift in Sources */,
+				B10000000000000000000009 /* QRScannerView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B10000000000000000000027 /* Broadcast Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000005 /* BroadcastSampleHandler.swift in Sources */,
+				B10000000000000000000006 /* BroadcastTransport.swift in Sources */,
+				B10000000000000000000007 /* CompanionShared.swift in Broadcast Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXContainerItemProxy section */
+		B10000000000000000000090 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B10000000000000000000050 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B10000000000000000000041;
+			remoteInfo = BroadcastExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		B10000000000000000000026 /* BroadcastExtension */ = {
+			isa = PBXTargetDependency;
+			target = B10000000000000000000041 /* BroadcastExtension */;
+			targetProxy = B10000000000000000000090 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		B10000000000000000000080 /* Debug */ = {
@@ -179,8 +292,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = IphoneMockCompanion/IphoneMockCompanion.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = ZNQ4WR6KMJ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = IphoneMockCompanion/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "iphone-mock";
@@ -205,8 +319,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = IphoneMockCompanion/IphoneMockCompanion.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = ZNQ4WR6KMJ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = IphoneMockCompanion/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "iphone-mock";
@@ -221,6 +336,47 @@
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = targeted;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		B10000000000000000000084 /* Broadcast Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = BroadcastExtension/BroadcastExtension.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ZNQ4WR6KMJ;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BroadcastExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.iphonemock.companion.broadcast;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_STRICT_CONCURRENCY = targeted;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B10000000000000000000085 /* Broadcast Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = BroadcastExtension/BroadcastExtension.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ZNQ4WR6KMJ;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BroadcastExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.iphonemock.companion.broadcast;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_STRICT_CONCURRENCY = targeted;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -244,6 +400,15 @@
 			buildConfigurations = (
 				B10000000000000000000080 /* Debug */,
 				B10000000000000000000081 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B10000000000000000000072 /* Build configuration list for PBXNativeTarget "BroadcastExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B10000000000000000000084 /* Broadcast Debug */,
+				B10000000000000000000085 /* Broadcast Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

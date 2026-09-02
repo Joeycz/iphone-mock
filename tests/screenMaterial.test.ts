@@ -221,24 +221,30 @@ describe("screen sources", () => {
 
   it("uvRect crop is four floats, not a quaternion", () => {
     const panel = readFileSync(join(process.cwd(), "src/studio/hud/ScreenSourcePanel.tsx"), "utf8");
-    expect(panel).toMatch(/打开 iPhone 屏幕预览/);
-    expect(panel).toMatch(/采集到 3D 屏幕/);
-    expect(panel).toMatch(/不会自动上屏/);
-    expect(panel).toMatch(/连续互通相机/);
-    expect(panel).toMatch(/ios\/Companion/);
+    expect(panel).toMatch(/连接原生屏幕/);
+    expect(panel).toMatch(/USB 兼容采集/);
+    expect(panel).toMatch(/打开 USB 屏幕预览/);
+    expect(panel).toMatch(/原生 App/);
     expect(panel).toMatch(/__iphone-mock\/open-iphone-mirror/);
     expect(panel).toMatch(/u0/);
     expect(panel).toMatch(/v0/);
     expect(panel).toMatch(/u1/);
     expect(panel).toMatch(/v1/);
     expect(panel).not.toMatch(/Quaternion/);
-    expect(panel).toMatch(/采集到 3D 屏幕/);
     expect(panel).toMatch(/avDelayMs/);
     expect(panel).toMatch(/v=0 为纹理底/);
     expect(panel).toMatch(/Island 在 v=1/);
     const materialSrc = readFileSync(join(process.cwd(), "src/scene/ScreenMaterial.ts"), "utf8");
     expect(materialSrc).toMatch(/uUvRect/);
     expect(materialSrc).toMatch(/type UvRect = \[number, number, number, number\]/);
+    const remoteSrc = readFileSync(join(process.cwd(), "src/screen/RemoteScreenDriver.ts"), "utf8");
+    expect(remoteSrc).toMatch(/VideoDecoder/);
+    expect(remoteSrc).toMatch(/EncodedVideoChunk/);
+    expect(remoteSrc).toMatch(/IMV1/);
+    expect(remoteSrc).toMatch(/wallpaper%20orange_5\.jpeg/);
+    const roomSrc = readFileSync(join(process.cwd(), "src/pairing/screenRoom.ts"), "utf8");
+    expect(roomSrc).toMatch(/screen_hello/);
+    expect(roomSrc).toMatch(/room\.meta/);
   });
 
   it("keeps demo UI free of iOS chrome overlays", () => {

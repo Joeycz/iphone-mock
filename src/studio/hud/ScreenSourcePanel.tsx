@@ -23,6 +23,7 @@ async function openIphoneMirror(): Promise<string | null> {
 export function ScreenSourcePanel({
   cover,
   source,
+  screenStatus,
   capturing,
   captureBusy,
   captureError,
@@ -34,6 +35,7 @@ export function ScreenSourcePanel({
   onImageFile,
   onVideoFile,
   onDefaultWallpaper,
+  onRemoteScreen,
   onDemoCanvas,
   onRedTest,
   onToggleCapture,
@@ -42,6 +44,7 @@ export function ScreenSourcePanel({
 }: {
   cover: boolean;
   source: string;
+  screenStatus: string;
   capturing: boolean;
   captureBusy: boolean;
   captureError: string | null;
@@ -53,6 +56,7 @@ export function ScreenSourcePanel({
   onImageFile: (file: File) => void;
   onVideoFile: (file: File) => void;
   onDefaultWallpaper: () => void;
+  onRemoteScreen: () => void;
   onDemoCanvas: () => void;
   onRedTest: () => void;
   onToggleCapture: () => void;
@@ -65,7 +69,8 @@ export function ScreenSourcePanel({
   const [mirrorError, setMirrorError] = useState<string | null>(null);
   const [mirrorOpened, setMirrorOpened] = useState(false);
   const poseDead = phoneConnected && poseHz < 5;
-  const sourceBadge = capturing ? "LIVE" : source === "demo canvas" ? "DEMO" : "ASSET";
+  const remoteLive = source === "native screen" && screenStatus === "LIVE";
+  const sourceBadge = capturing || remoteLive ? "LIVE" : source === "demo canvas" ? "DEMO" : source === "native screen" ? "REMOTE" : "ASSET";
 
   return (
     <div className="screen-source-panel">
@@ -74,9 +79,9 @@ export function ScreenSourcePanel({
           <div className="eyebrow">02 · SCREEN SOURCE</div>
           <div className="screen-source-panel__title">屏幕画面</div>
         </div>
-        <span className={capturing ? "source-badge source-badge--live" : "source-badge"}>
+        <span className={capturing || remoteLive ? "source-badge source-badge--live" : "source-badge"}>
           <span>{sourceBadge}</span>
-          <small>{source}</small>
+          <small>{source === "native screen" && screenStatus ? screenStatus : source}</small>
         </span>
       </div>
 
@@ -85,13 +90,34 @@ export function ScreenSourcePanel({
           <span>LIVE DEVICE SCREEN</span>
           <span>01</span>
         </div>
-        <p className="screen-source-panel__hint">USB 预览把 iPhone 上正在看的页面送进 3D 屏幕。</p>
+        <p className="screen-source-panel__hint">原生 App 会把 iPhone 屏幕通过局域网直接送进 3D 屏幕，不需要 Safari、USB 或 QuickTime。</p>
         <ol className="screen-source-panel__steps">
-          <li><span>01</span>连接数据线，点「信任」并解锁 iPhone</li>
-          <li><span>02</span>打开屏幕预览，确认窗口里是手机界面</li>
-          <li><span>03</span>采集窗口，不要选整屏或 FaceTime</li>
+          <li><span>01</span>原生 App 扫描左侧二维码并连接摄影棚</li>
+          <li><span>02</span>在 App 内点击屏幕广播，选择 iphone-mock</li>
+          <li><span>03</span>回到这里点击「连接原生屏幕」</li>
         </ol>
         <div className="screen-source-panel__row">
+          <button
+            className="button button--primary"
+            type="button"
+            onClick={onRemoteScreen}
+          >
+            连接原生屏幕
+          </button>
+          <button
+            className="button button--secondary"
+            type="button"
+            aria-pressed={capturing}
+            disabled={captureBusy}
+            onClick={onToggleCapture}
+          >
+            {capturing ? "停止 USB 采集" : "USB 兼容采集"}
+          </button>
+        </div>
+        {screenStatus && source === "native screen" ? <p className="screen-source-panel__ok">{screenStatus === "LIVE" ? "原生屏幕正在实时传输。" : screenStatus}</p> : null}
+        <details className="screen-source-panel__subdetails">
+          <summary>USB 兼容采集说明</summary>
+          <p className="screen-source-panel__hint">没有使用原生 App 时，可用 USB 屏幕预览作为兼容方案。打开预览后，在 Chrome 选择「iphone-mock 屏幕」窗口。</p>
           <button
             className="button button--secondary"
             type="button"
@@ -108,33 +134,18 @@ export function ScreenSourcePanel({
                 .finally(() => setMirrorBusy(false));
             }}
           >
-            {mirrorBusy ? "正在打开…" : "打开 iPhone 屏幕预览"}
+            {mirrorBusy ? "正在打开…" : "打开 USB 屏幕预览"}
           </button>
-          <button
-            className="button button--primary"
-            type="button"
-            aria-pressed={capturing}
-            disabled={captureBusy}
-            onClick={onToggleCapture}
-          >
-            {capturing ? "停止采集" : "采集到 3D 屏幕"}
-          </button>
-        </div>
-        {mirrorOpened && !capturing ? (
-          <p className="screen-source-panel__ok">预览已打开。确认窗口里不是你的脸，再点击「采集到 3D」。</p>
-        ) : null}
-        {!capturing && !mirrorOpened ? (
-          <p className="screen-source-panel__hint">打开预览不会自动上屏，还需要选择窗口。</p>
-        ) : null}
-        <p className="screen-source-panel__hint">QuickTime 里的「iPhone」可能是摄像头；若是你的脸，那是连续互通相机，不是屏幕。窗口标题应为「iphone-mock 屏幕」。</p>
-        {mirrorError ? <p className="screen-source-panel__error">{mirrorError}</p> : null}
+          {mirrorOpened && !capturing ? <p className="screen-source-panel__ok">预览已打开，请再点击「USB 兼容采集」。</p> : null}
+          {mirrorError ? <p className="screen-source-panel__error">{mirrorError}</p> : null}
+        </details>
       </section>
 
-      {poseDead ? <p className="screen-source-panel__warn">姿态已停。回到 Safari 伴侣页，或改用原生伴侣。</p> : null}
+      {poseDead ? <p className="screen-source-panel__warn">姿态已停。请检查原生 App 是否仍在运行，或重新连接。</p> : null}
 
       <details className="screen-source-panel__subdetails">
         <summary>姿态通道说明</summary>
-        <p className="screen-source-panel__hint">Safari 伴侣需要保持前台；要演示任意 App，请使用 <code>ios/Companion</code>。</p>
+        <p className="screen-source-panel__hint">原生 App 会在后台继续发送姿态；Safari 伴侣仅作为兼容方式，离开前台后姿态可能暂停。</p>
       </details>
 
       <details className="screen-source-panel__subdetails">

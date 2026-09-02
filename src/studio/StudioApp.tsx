@@ -188,7 +188,13 @@ export function StudioApp() {
   return (
     <main className="studio-shell">
       <div className="studio-grid" aria-hidden="true" />
-      <StudioCanvas theme={theme} poseStore={poseStore} phoneConnected={phoneConnected} poseHz={hud.poseHz} />
+      <StudioCanvas
+        theme={theme}
+        roomId={roomId}
+        poseStore={poseStore}
+        phoneConnected={phoneConnected}
+        poseHz={hud.poseHz}
+      />
       <div className="studio-ui">
         <header className="studio-header">
           <div className="brand-lockup">

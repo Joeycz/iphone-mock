@@ -10,6 +10,7 @@ import { CaptureDriver } from "../screen/CaptureDriver";
 import { ColorDriver } from "../screen/ColorDriver";
 import { createDemoUi } from "../screen/demoUi";
 import { ImageDriver } from "../screen/ImageDriver";
+import { RemoteScreenDriver } from "../screen/RemoteScreenDriver";
 import type { ScreenDriver } from "../screen/types";
 import type { AppTheme } from "../theme/theme";
 import { VideoDriver } from "../screen/VideoDriver";
@@ -137,11 +138,13 @@ function StudioScene({
 
 export function StudioCanvas({
   theme,
+  roomId,
   poseStore,
   phoneConnected,
   poseHz,
 }: {
   theme: AppTheme;
+  roomId: string;
   poseStore: PhonePoseStore;
   phoneConnected: boolean;
   poseHz: number;
@@ -155,6 +158,7 @@ export function StudioCanvas({
   const [buffer, setBuffer] = useState({ width: 0, height: 0 });
   const [cover, setCover] = useState(true);
   const [source, setSource] = useState(DEFAULT_WALLPAPER_LABEL);
+  const [screenStatus, setScreenStatus] = useState("");
   const [gl, setGl] = useState<THREE.WebGLRenderer | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [captureBusy, setCaptureBusy] = useState(false);
@@ -202,7 +206,7 @@ export function StudioCanvas({
       applyScreenSettings(mesh);
     }
     prev?.dispose();
-    const live = driver instanceof CaptureDriver;
+    const live = driver instanceof CaptureDriver || driver instanceof RemoteScreenDriver;
     poseStoreRef.current.liveCapture = live;
     setCapturing(live);
     setSource(label);
@@ -300,6 +304,7 @@ export function StudioCanvas({
       <ScreenSourcePanel
         cover={cover}
         source={source}
+        screenStatus={screenStatus}
         capturing={capturing}
         captureBusy={captureBusy}
         captureError={captureError}
@@ -311,6 +316,10 @@ export function StudioCanvas({
         onImageFile={(file) => replaceDriver(new ImageDriver(file), file.name)}
         onVideoFile={(file) => replaceDriver(new VideoDriver(file), file.name)}
         onDefaultWallpaper={() => replaceDriver(new ImageDriver(DEFAULT_WALLPAPER_URL), DEFAULT_WALLPAPER_LABEL)}
+        onRemoteScreen={() => {
+          setScreenStatus("连接中…");
+          replaceDriver(new RemoteScreenDriver(roomId, setScreenStatus), "native screen");
+        }}
         onDemoCanvas={() => replaceDriver(new CanvasDriver(createDemoUi()), "demo canvas")}
         onRedTest={() => replaceDriver(new ColorDriver("#ff0000"), "red test")}
         onToggleCapture={() => {

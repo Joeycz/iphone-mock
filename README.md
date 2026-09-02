@@ -2,7 +2,7 @@
 
 局域网真机陀螺仪驱动的 3D iPhone 产品演示棚。
 
-在 Mac 浏览器里渲染一台程序化的现代直板机：同一局域网内 iPhone Safari 负责陀螺仪，USB 屏幕预览把**手机上正在看的任意页面**贴到 3D 屏幕上，再把 1920×1080 画布录成片子。
+在 Mac 浏览器里渲染一台程序化的现代直板机：同一局域网内 iPhone 原生 App 负责姿态和屏幕广播，把**手机上正在看的任意页面**贴到 3D 屏幕上，再把 1920×1080 画布录成片子。
 
 当前 hero 机模为 **iPhone 17 Pro Max · Cosmic Orange**：使用本地 GLB 网格和内嵌 PBR 材质，动态屏幕仍由摄影棚 Shader 驱动；不是 Apple 官方 CAD 或授权模型。规格参考 [Apple Technical Specifications](https://www.apple.com/iphone-17-pro/specs/)，模型署名见 [`public/models/iphone-17-pro-max/ATTRIBUTION.txt`](public/models/iphone-17-pro-max/ATTRIBUTION.txt)。
 
@@ -45,15 +45,13 @@ Chrome 打开控制台打印的 LAN 地址，例如 `https://192.168.x.x:5173/`�
 
 ## 配对真机
 
-首次需要在 iPhone 上信任本机 CA，否则 Safari 要不到陀螺仪权限。
+原生 App 主路径会对局域网连接做专用信任处理，不需要在 iPhone 上打开 Safari 或安装 CA；如果使用旧的 Safari 伴侣页，仍需按下方 CA 向导安装证书。
 
-1. 用 iPhone 扫棚里的 **CA 二维码**，或打开 `http://<LAN>:5174/`
-2. 下载 `mkcert-rootCA.cer`
-3. iOS：**设置 → 已下载描述文件 → 安装**
-4. **设置 → 通用 → 关于本机 → 证书信任设置 → 打开完全信任**
-5. 扫棚里的 **HTTPS 伴侣二维码**
-6. 点 **启用运动传感器**，允许运动与方向访问；若弹出本地网络权限，必须允许
-7. 按你想要的起始握持拿好手机，回到电脑点 **校准**
+1. 在原生 iphone-mock App 中扫描棚页的 **连接二维码**，不需要打开 Safari
+2. 用原生 App 扫描后会自动连接并开始传姿态，允许本地网络
+3. 按你想要的起始握持拿好手机，回到电脑点 **校准**
+
+只有使用旧的 Safari 伴侣页时，才需要扫描 CA 二维码、安装 `mkcert-rootCA.cer` 并打开完全信任。
 
 竖持连上并不会自动变成「正面英雄姿」。绝对地磁零点没有产品意义，必须手动校准。
 
@@ -61,25 +59,22 @@ Chrome 打开控制台打印的 LAN 地址，例如 `https://192.168.x.x:5173/`�
 
 ## 演示手机上的任意页面
 
-画面和姿态是两条独立通道。打开屏幕预览 **不会**自动贴到 3D 屏幕；Safari 伴侣页一离开前台，姿态也会停。
+画面和姿态是两条独立通道。原生 App 连接后，可以在其他 App 中使用手机，姿态和屏幕仍会继续传输。
 
-### 画面（USB 屏幕预览）
+### 画面（原生 App 屏幕广播）
 
-伴侣页采不到 iPhone 整机屏幕（Safari 没有 `getDisplayMedia`）。任意 App / 网页走 USB 镜像：
+原生 App 屏幕广播：
 
-1. Lightning / USB-C 连接 iPhone，点「信任这台电脑」，解锁手机
-2. 棚右侧点 **打开 iPhone 屏幕预览**（或终端 `npm run mirror`）
-3. 弹出的窗口必须是手机桌面 / App。**如果你的脸出现在画面里，那是连续互通相机，不是屏幕**
-4. 若只有摄像头：iPhone **设置 → 通用 → 隔空播放与连续互通 → 关掉连续互通相机**，拔掉 USB 再插一次，再打开预览
-5. 棚里点 **采集到 3D 屏幕**，Chrome 弹出选择器时选 **iphone-mock 屏幕** 那个窗口，不要选整个显示器、也不要选 FaceTime
-6. 若画面带窗口边框，用 `uvRect` 裁掉
+1. 在原生 App 中点击系统 **屏幕广播**按钮，选择 `iphone-mock`
+2. 在棚里点 **连接原生屏幕**
+3. 原生 App 会把当前 iPhone 屏幕通过局域网传到棚里
+4. 若画面方向或裁切不正确，在棚里的高级设置调整 `Cover / Contain / uvRect`
 
-Android 用 scrcpy 开镜像窗口，跳过 QuickTime，直接从第 5 步采集该窗口。
+旧版 USB / QuickTime 采集仍保留在棚里的「USB 兼容采集」中。
 
 ### 姿态（3D 机模跟着转）
 
-- **只看网页**：扫码打开 Safari 伴侣页，点「启用运动传感器」，**必须把该页留在前台**。一切走别的 App / 回主屏 / 锁屏，iOS 会停掉传感器。
-- **任意 App**：用 Xcode 打开 [`ios/Companion`](ios/Companion/README.md)，装到 iPhone，把伴侣 URL 贴进去连接。连上后可以切到微信等任意页面。不要从多任务上滑关掉它。最后在棚里点 **校准**。
+- **任意 App**：用 Xcode 打开 [`ios/Companion`](ios/Companion/README.md)，装到 iPhone，扫描棚页二维码连接。启动屏幕广播后即可切到微信等任意页面。最后在棚里点 **校准**。
 
 ## 摄影棚里能做什么
 
@@ -87,7 +82,7 @@ Android 用 scrcpy 开镜像窗口，跳过 QuickTime，直接从第 5 步采集
 | --- | --- |
 | 姿态 | 真机跟随；滑条可本地调试。`校准` / `重置姿态` / `清除校准` |
 | 机位 | front / threeQuarter / lowAngle，只转相机，不改机模四元数 |
-| 屏幕 | **任意真机页面**（USB 屏幕预览 / scrcpy）；也可贴截图、视频、demo canvas |
+| 屏幕 | **任意真机页面**（原生 App 屏幕广播）；也可贴截图、视频、demo canvas；USB 为兼容回退 |
 | 录制 | 1080p30，优先 `mp4/avc1`（QuickTime 能播），否则 WebM |
 
 录制时 **不要把棚标签切到后台**。状态栏、Home Indicator、安全区不会烧进片子。

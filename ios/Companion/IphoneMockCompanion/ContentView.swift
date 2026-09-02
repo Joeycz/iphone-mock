@@ -1,9 +1,22 @@
 import SwiftUI
 import UIKit
+import ReplayKit
+
+struct BroadcastPickerView: UIViewRepresentable {
+  func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
+    let picker = RPSystemBroadcastPickerView(frame: .zero)
+    picker.preferredExtension = "dev.iphonemock.companion.broadcast"
+    picker.showsMicrophoneButton = false
+    return picker
+  }
+
+  func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {}
+}
 
 struct ContentView: View {
   @StateObject private var session = CompanionSession()
   @State private var urlText = ""
+  @State private var showingScanner = false
 
   var body: some View {
     NavigationStack {
@@ -17,6 +30,11 @@ struct ContentView: View {
           .keyboardType(.URL)
           .textFieldStyle(.roundedBorder)
           .lineLimit(3...6)
+
+        Button("扫描摄影棚二维码") {
+          showingScanner = true
+        }
+        .buttonStyle(.bordered)
 
         Button(session.connected ? "断开" : "连接并开始传姿态") {
           if session.connected {
@@ -35,6 +53,17 @@ struct ContentView: View {
           Text("姿态 \(session.poseHz) Hz")
             .font(.title2.monospacedDigit())
           Text("现在可以切到任意 App。不要从多任务上滑关掉本 App。回到电脑点校准。")
+            .foregroundStyle(.secondary)
+
+          HStack {
+            Text("屏幕广播")
+              .font(.headline)
+            Spacer()
+            BroadcastPickerView()
+              .frame(width: 52, height: 52)
+          }
+          Text("点击右侧系统按钮，选择 iphone-mock，然后即可把当前 App 画面传到摄影棚。")
+            .font(.footnote)
             .foregroundStyle(.secondary)
         }
 
@@ -55,6 +84,22 @@ struct ContentView: View {
       }
       .onDisappear {
         UIApplication.shared.isIdleTimerDisabled = false
+      }
+      .sheet(isPresented: $showingScanner) {
+        NavigationStack {
+          QRScannerView { code in
+            urlText = code
+            showingScanner = false
+            if !session.connected { session.connect(companionURL: code) }
+          }
+          .ignoresSafeArea()
+          .navigationTitle("扫描连接码")
+          .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+              Button("取消") { showingScanner = false }
+            }
+          }
+        }
       }
     }
   }

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { Plugin, PreviewServer, ViteDevServer } from "vite";
 import { WebSocketServer } from "ws";
 import { RoomRegistry } from "../pairing/room.ts";
+import { ScreenRoomRegistry } from "../pairing/screenRoom.ts";
 import { wsClientAllowed } from "../protocol/messages.ts";
 import { iphoneMirrorMiddleware } from "./iphoneMirror.ts";
 
@@ -59,7 +60,7 @@ export function attachUpgrade(httpServer: HttpUpgradeServer, wss: WebSocketServe
   httpServer.removeAllListeners("upgrade");
   httpServer.on("upgrade", (req, socket, head) => {
     const urlPath = req.url?.split("?")[0];
-    if (urlPath === "/ws") {
+    if (urlPath === "/ws" || urlPath === "/screen") {
       const origin = header(req.headers.origin);
       const host = header(req.headers.host) ?? "";
       if (!wsClientAllowed(origin, host)) {
@@ -77,10 +78,15 @@ export function attachUpgrade(httpServer: HttpUpgradeServer, wss: WebSocketServe
 export function makeWss(server?: SignalHost): WebSocketServer {
   const wss = new WebSocketServer({ noServer: true });
   const rooms = new RoomRegistry();
+  const screenRooms = new ScreenRoomRegistry();
   wss.on("connection", (ws, req) => {
-    rooms.handleConnection(ws, req);
+    if (req.url?.split("?")[0] === "/screen") screenRooms.handleConnection(ws, req);
+    else rooms.handleConnection(ws, req);
   });
-  const dispose = () => rooms.dispose();
+  const dispose = () => {
+    rooms.dispose();
+    screenRooms.dispose();
+  };
   wss.once("close", dispose);
   server?.httpServer?.once("close", () => {
     wss.close();
