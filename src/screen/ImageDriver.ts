@@ -4,13 +4,15 @@ import type { ScreenDriver } from "./types";
 
 export class ImageDriver implements ScreenDriver {
   private readonly url: string;
+  private readonly ownsUrl: boolean;
   private mesh: THREE.Mesh | null = null;
   private texture: THREE.Texture | null = null;
   private image: HTMLImageElement | null = null;
   private generation = 0;
 
-  constructor(file: File) {
-    this.url = URL.createObjectURL(file);
+  constructor(source: File | string) {
+    this.ownsUrl = typeof source !== "string";
+    this.url = typeof source === "string" ? source : URL.createObjectURL(source);
   }
 
   attach(mesh: THREE.Mesh): void {
@@ -48,7 +50,7 @@ export class ImageDriver implements ScreenDriver {
     this.detach();
     this.texture?.dispose();
     this.texture = null;
-    URL.revokeObjectURL(this.url);
+    if (this.ownsUrl) URL.revokeObjectURL(this.url);
   }
 
   private bindPlaceholder(mesh: THREE.Mesh): void {

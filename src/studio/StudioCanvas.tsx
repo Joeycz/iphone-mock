@@ -22,6 +22,8 @@ import { ScreenSourcePanel } from "./hud/ScreenSourcePanel";
 
 const W = 1920;
 const H = 1080;
+const DEFAULT_WALLPAPER_URL = "/models/iphone-17-pro-max/textures/wallpaper%20orange_5.jpeg";
+const DEFAULT_WALLPAPER_LABEL = "wallpaper orange";
 const CAMERA_LABELS: Record<CameraPresetName, string> = {
   front: "Front",
   threeQuarter: "3/4",
@@ -152,7 +154,7 @@ export function StudioCanvas({
   const [cameraFramingScale, setCameraFramingScale] = useState(1);
   const [buffer, setBuffer] = useState({ width: 0, height: 0 });
   const [cover, setCover] = useState(true);
-  const [source, setSource] = useState("demo canvas");
+  const [source, setSource] = useState(DEFAULT_WALLPAPER_LABEL);
   const [gl, setGl] = useState<THREE.WebGLRenderer | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [captureBusy, setCaptureBusy] = useState(false);
@@ -184,7 +186,7 @@ export function StudioCanvas({
   const onScreenMesh = useCallback((mesh: THREE.Mesh) => {
     screenRef.current = mesh;
     if (!driverRef.current) {
-      driverRef.current = new CanvasDriver(createDemoUi());
+      driverRef.current = new ImageDriver(DEFAULT_WALLPAPER_URL);
     }
     driverRef.current.attach(mesh);
     applyScreenSettings(mesh);
@@ -213,7 +215,7 @@ export function StudioCanvas({
     try {
       const driver = await CaptureDriver.start(() => {
         if (!(driverRef.current instanceof CaptureDriver)) return;
-        replaceDriver(new CanvasDriver(createDemoUi()), "demo canvas");
+        replaceDriver(new ImageDriver(DEFAULT_WALLPAPER_URL), DEFAULT_WALLPAPER_LABEL);
       });
       replaceDriver(driver, "live capture");
     } catch (err) {
@@ -308,11 +310,12 @@ export function StudioCanvas({
         onCoverChange={setCover}
         onImageFile={(file) => replaceDriver(new ImageDriver(file), file.name)}
         onVideoFile={(file) => replaceDriver(new VideoDriver(file), file.name)}
+        onDefaultWallpaper={() => replaceDriver(new ImageDriver(DEFAULT_WALLPAPER_URL), DEFAULT_WALLPAPER_LABEL)}
         onDemoCanvas={() => replaceDriver(new CanvasDriver(createDemoUi()), "demo canvas")}
         onRedTest={() => replaceDriver(new ColorDriver("#ff0000"), "red test")}
         onToggleCapture={() => {
           if (driverRef.current instanceof CaptureDriver) {
-            replaceDriver(new CanvasDriver(createDemoUi()), "demo canvas");
+            replaceDriver(new ImageDriver(DEFAULT_WALLPAPER_URL), DEFAULT_WALLPAPER_LABEL);
           } else {
             void startCapture();
           }

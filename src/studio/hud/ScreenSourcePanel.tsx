@@ -33,6 +33,7 @@ export function ScreenSourcePanel({
   onCoverChange,
   onImageFile,
   onVideoFile,
+  onDefaultWallpaper,
   onDemoCanvas,
   onRedTest,
   onToggleCapture,
@@ -51,6 +52,7 @@ export function ScreenSourcePanel({
   onCoverChange: (cover: boolean) => void;
   onImageFile: (file: File) => void;
   onVideoFile: (file: File) => void;
+  onDefaultWallpaper: () => void;
   onDemoCanvas: () => void;
   onRedTest: () => void;
   onToggleCapture: () => void;
@@ -63,6 +65,7 @@ export function ScreenSourcePanel({
   const [mirrorError, setMirrorError] = useState<string | null>(null);
   const [mirrorOpened, setMirrorOpened] = useState(false);
   const poseDead = phoneConnected && poseHz < 5;
+  const sourceBadge = capturing ? "LIVE" : source === "demo canvas" ? "DEMO" : "ASSET";
 
   return (
     <div className="screen-source-panel">
@@ -72,7 +75,7 @@ export function ScreenSourcePanel({
           <div className="screen-source-panel__title">屏幕画面</div>
         </div>
         <span className={capturing ? "source-badge source-badge--live" : "source-badge"}>
-          <span>{capturing ? "LIVE" : "DEMO"}</span>
+          <span>{sourceBadge}</span>
           <small>{source}</small>
         </span>
       </div>
@@ -140,6 +143,7 @@ export function ScreenSourcePanel({
         <input ref={imageRef} type="file" accept="image/*" hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) onImageFile(file); }} />
         <input ref={videoRef} type="file" accept="video/*" hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) onVideoFile(file); }} />
         <div className="screen-source-panel__row">
+          <button className="button button--secondary" type="button" onClick={onDefaultWallpaper}>Wallpaper</button>
           <button className="button button--secondary" type="button" onClick={() => imageRef.current?.click()}>Image</button>
           <button className="button button--secondary" type="button" onClick={() => videoRef.current?.click()}>Video</button>
           <button className="button button--secondary" type="button" onClick={onDemoCanvas}>Demo</button>
