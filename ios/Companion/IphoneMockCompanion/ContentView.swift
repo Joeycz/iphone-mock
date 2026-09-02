@@ -3,14 +3,46 @@ import UIKit
 import ReplayKit
 
 struct BroadcastPickerView: UIViewRepresentable {
-  func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
-    let picker = RPSystemBroadcastPickerView(frame: .zero)
-    picker.preferredExtension = "dev.iphonemock.companion.broadcast"
-    picker.showsMicrophoneButton = false
-    return picker
+  func makeUIView(context: Context) -> BroadcastPickerContainer {
+    BroadcastPickerContainer()
   }
 
-  func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {}
+  func updateUIView(_ uiView: BroadcastPickerContainer, context: Context) {}
+}
+
+final class BroadcastPickerContainer: UIView {
+  private let visibleButton = UIButton(type: .system)
+  private let systemPicker = RPSystemBroadcastPickerView(frame: .zero)
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+
+    visibleButton.configuration = .filled()
+    visibleButton.configuration?.title = "开始屏幕广播"
+    visibleButton.configuration?.baseBackgroundColor = .systemBlue
+    visibleButton.configuration?.baseForegroundColor = .white
+    visibleButton.configuration?.cornerStyle = .medium
+    visibleButton.isUserInteractionEnabled = false
+    addSubview(visibleButton)
+
+    systemPicker.preferredExtension = "dev.iphonemock.companion.broadcast"
+    systemPicker.showsMicrophoneButton = false
+    // Keep Apple's picker as the interactive layer while exposing a stable visual affordance.
+    systemPicker.alpha = 0.02
+    addSubview(systemPicker)
+    accessibilityLabel = "开始屏幕广播"
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    visibleButton.frame = bounds
+    systemPicker.frame = bounds
+  }
 }
 
 struct ContentView: View {
@@ -60,9 +92,9 @@ struct ContentView: View {
               .font(.headline)
             Spacer()
             BroadcastPickerView()
-              .frame(width: 52, height: 52)
+              .frame(width: 160, height: 44)
           }
-          Text("点击右侧系统按钮，选择 iphone-mock，然后即可把当前 App 画面传到摄影棚。")
+          Text("点击按钮，在系统弹窗中选择 iphone-mock，然后即可把当前 App 画面传到摄影棚。")
             .font(.footnote)
             .foregroundStyle(.secondary)
         }
