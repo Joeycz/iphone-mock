@@ -1,11 +1,13 @@
-import { useLoader } from "@react-three/fiber";
+import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { Component, Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import * as THREE from "three";
 import type { Mesh } from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { createDuoComposer } from "./duoCompose";
+import { buildDuoRig, IPHONE_DUO_MODEL } from "./duoPhone";
 import { ProceduralPhone } from "./ProceduralPhone";
 import { makeScreenMaterial } from "./ScreenMaterial";
-import { PHONE_17_PRO_MAX } from "./phoneSpecs";
+import { PHONE_17_PRO_MAX, type HeroDevice } from "./phoneSpecs";
 import type { PhonePoseStore } from "./phonePoseStore";
 import { usePhonePose } from "./usePhonePose";
 
@@ -113,20 +115,47 @@ function buildImportedRig(gltf: GLTF): { group: THREE.Group; screen: THREE.Mesh 
 
 function ImportedPhone({
   store,
-  onScreenMesh,
+  onScreenMeshes,
 }: {
   store: PhonePoseStore;
-  onScreenMesh?: (mesh: Mesh) => void;
+  onScreenMeshes?: (meshes: Mesh[]) => void;
 }) {
   const gltf = useLoader(GLTFLoader, IPHONE_17_PRO_MAX_MODEL);
   const rig = useMemo(() => buildImportedRig(gltf), [gltf]);
-  const onScreenMeshRef = useRef(onScreenMesh);
-  onScreenMeshRef.current = onScreenMesh;
+  const onScreenMeshesRef = useRef(onScreenMeshes);
+  onScreenMeshesRef.current = onScreenMeshes;
   usePhonePose(rig.group, store);
 
   useLayoutEffect(() => {
-    onScreenMeshRef.current?.(rig.screen);
+    onScreenMeshesRef.current?.([rig.screen]);
   }, [rig.screen]);
+
+  return <primitive object={rig.group} />;
+}
+
+function ImportedDuo({
+  store,
+  onScreenMeshes,
+}: {
+  store: PhonePoseStore;
+  onScreenMeshes?: (meshes: Mesh[]) => void;
+}) {
+  const gltf = useLoader(GLTFLoader, IPHONE_DUO_MODEL);
+  const gl = useThree((state) => state.gl);
+  const rig = useMemo(() => buildDuoRig(gltf), [gltf]);
+  const composer = useMemo(() => createDuoComposer(), []);
+  const onScreenMeshesRef = useRef(onScreenMeshes);
+  onScreenMeshesRef.current = onScreenMeshes;
+  usePhonePose(rig.group, store);
+  useFrame(() => {
+    rig.setFold(store.fold);
+    composer.update(gl, rig.screens);
+  });
+  useLayoutEffect(() => () => composer.dispose(), [composer]);
+
+  useLayoutEffect(() => {
+    onScreenMeshesRef.current?.(rig.screens);
+  }, [rig.screens]);
 
   return <primitive object={rig.group} />;
 }
@@ -145,16 +174,22 @@ class ModelErrorBoundary extends Component<{ children: ReactNode; fallback: Reac
 
 export function PhoneRig({
   store,
-  onScreenMesh,
+  device = "iphone-17-pro-max",
+  onScreenMeshes,
 }: {
   store: PhonePoseStore;
-  onScreenMesh?: (mesh: Mesh) => void;
+  device?: HeroDevice;
+  onScreenMeshes?: (meshes: Mesh[]) => void;
 }) {
   const fallback = useMemo(() => buildProceduralRig(), []);
   return (
     <ModelErrorBoundary fallback={<primitive object={fallback} />}>
       <Suspense fallback={null}>
-        <ImportedPhone store={store} onScreenMesh={onScreenMesh} />
+        {device === "iphone-duo" ? (
+          <ImportedDuo store={store} onScreenMeshes={onScreenMeshes} />
+        ) : (
+          <ImportedPhone store={store} onScreenMeshes={onScreenMeshes} />
+        )}
       </Suspense>
     </ModelErrorBoundary>
   );

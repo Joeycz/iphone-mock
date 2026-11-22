@@ -1,0 +1,14 @@
+Model: iPhone Duo (L-size product-viewer glTF)
+
+Source: Apple's iPhone Duo product viewer assets, mirrored from
+https://iphone-duo-pink.vercel.app/ (originally apple.com/iphone-duo).
+
+The glTF, BIN, AVIF textures, Slider/Intro clips, materials, the
+desert wallpapers in wallpapers/, and the lock-screen UI plates in ui/
+(lockscreen-inner.avif, lockscreen-outer.avif) are Apple's property.
+They are vendored only for local iphone-mock demos and are NOT covered
+by this repository's MIT license.
+
+This project is not affiliated with, endorsed by, or a product of Apple Inc.
+Do not redistribute these files, a product build that includes them, or a
+public hosting of the Duo hero without Apple's permission.

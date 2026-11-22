@@ -1403,6 +1403,24 @@ input[type="range"] {
   letter-spacing: 0.1em;
 }
 
+.preset-bar__fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+}
+
+.preset-bar__fold input[type="range"] {
+  width: 88px;
+  accent-color: var(--teal);
+}
+
+.preset-bar__fold-value {
+  min-width: 32px;
+  color: var(--ink);
+  font: 800 10px/1 "SFMono-Regular", Consolas, monospace;
+}
+
 .studio-canvas__caption,
 .studio-footer-note {
   position: absolute;

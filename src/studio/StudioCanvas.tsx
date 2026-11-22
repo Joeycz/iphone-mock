@@ -2,7 +2,9 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import { PhoneRig } from "../scene/PhoneRig";
+import { DUO_INNER_WALLPAPER } from "../scene/duoPhone";
 import { setAvDelayMs, type PhonePoseStore } from "../scene/phonePoseStore";
+import { type HeroDevice } from "../scene/phoneSpecs";
 import { StudioLights } from "../scene/lights";
 import { DEFAULT_UV_RECT, setScreenCover, setUvRect, type UvRect } from "../scene/ScreenMaterial";
 import { CanvasDriver } from "../screen/CanvasDriver";
@@ -23,8 +25,21 @@ import { ScreenSourcePanel } from "./hud/ScreenSourcePanel";
 
 const W = 1920;
 const H = 1080;
-const DEFAULT_WALLPAPER_URL = "/models/iphone-17-pro-max/textures/wallpaper%20orange_5.jpeg";
-const DEFAULT_WALLPAPER_LABEL = "wallpaper orange";
+const PRO_MAX_WALLPAPER_URL = "/models/iphone-17-pro-max/textures/wallpaper%20orange_5.jpeg";
+const PRO_MAX_WALLPAPER_LABEL = "wallpaper orange";
+const DUO_WALLPAPER_LABEL = "duo desert";
+
+function defaultWallpaper(device: HeroDevice): { inner: string; label: string; lockScreen: boolean } {
+  if (device === "iphone-duo") {
+    return { inner: DUO_INNER_WALLPAPER, label: DUO_WALLPAPER_LABEL, lockScreen: true };
+  }
+  return { inner: PRO_MAX_WALLPAPER_URL, label: PRO_MAX_WALLPAPER_LABEL, lockScreen: false };
+}
+
+function makeDefaultWallpaperDriver(device: HeroDevice): ImageDriver {
+  const wallpaper = defaultWallpaper(device);
+  return new ImageDriver(wallpaper.inner, undefined, wallpaper.lockScreen);
+}
 const CAMERA_LABELS: Record<CameraPresetName, string> = {
   front: "Front",
   threeQuarter: "3/4",
@@ -108,7 +123,8 @@ function StudioScene({
   preset,
   onDrawingBuffer,
   poseStore,
-  onScreenMesh,
+  device,
+  onScreenMeshes,
   driverRef,
   onGl,
   theme,
@@ -117,7 +133,8 @@ function StudioScene({
   preset: CameraPresetName;
   onDrawingBuffer: (width: number, height: number) => void;
   poseStore: PhonePoseStore;
-  onScreenMesh: (mesh: THREE.Mesh) => void;
+  device: HeroDevice;
+  onScreenMeshes: (meshes: THREE.Mesh[]) => void;
   driverRef: RefObject<ScreenDriver | null>;
   onGl: (gl: THREE.WebGLRenderer) => void;
   theme: AppTheme;
@@ -127,7 +144,7 @@ function StudioScene({
     <>
       <StageBackground theme={theme} />
       <StudioLights />
-      <PhoneRig store={poseStore} onScreenMesh={onScreenMesh} />
+      <PhoneRig key={device} store={poseStore} device={device} onScreenMeshes={onScreenMeshes} />
       <StudioCamera preset={preset} framingScale={cameraFramingScale} />
       <ScreenTicker driverRef={driverRef} />
       <DrawingBufferProbe onSize={onDrawingBuffer} />
@@ -142,12 +159,16 @@ export function StudioCanvas({
   poseStore,
   phoneConnected,
   poseHz,
+  device,
+  onDeviceChange,
 }: {
   theme: AppTheme;
   roomId: string;
   poseStore: PhonePoseStore;
   phoneConnected: boolean;
   poseHz: number;
+  device: HeroDevice;
+  onDeviceChange: (device: HeroDevice) => void;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(() =>
@@ -157,7 +178,7 @@ export function StudioCanvas({
   const [cameraFramingScale, setCameraFramingScale] = useState(1);
   const [buffer, setBuffer] = useState({ width: 0, height: 0 });
   const [cover, setCover] = useState(true);
-  const [source, setSource] = useState(DEFAULT_WALLPAPER_LABEL);
+  const [source, setSource] = useState(() => defaultWallpaper(device).label);
   const [screenStatus, setScreenStatus] = useState("");
   const [gl, setGl] = useState<THREE.WebGLRenderer | null>(null);
   const [capturing, setCapturing] = useState(false);
@@ -165,7 +186,8 @@ export function StudioCanvas({
   const [captureError, setCaptureError] = useState<string | null>(null);
   const [avDelayMs, setAvDelayMsUi] = useState(DEFAULT_AV_DELAY_MS);
   const [uvRect, setUvRectUi] = useState<UvRect>(DEFAULT_UV_RECT);
-  const screenRef = useRef<THREE.Mesh | null>(null);
+  const screenRef = useRef<THREE.Mesh[]>([]);
+  const [, setFoldRev] = useState(0);
   const driverRef = useRef<ScreenDriver | null>(null);
   const coverRef = useRef(cover);
   coverRef.current = cover;
@@ -173,6 +195,14 @@ export function StudioCanvas({
   uvRectRef.current = uvRect;
   const poseStoreRef = useRef(poseStore);
   poseStoreRef.current = poseStore;
+
+  useEffect(() => {
+    screenRef.current = [];
+    const previous = driverRef.current;
+    driverRef.current = null;
+    previous?.dispose();
+    setSource(defaultWallpaper(device).label);
+  }, [device]);
 
   const onDrawingBuffer = useCallback((width: number, height: number) => {
     setBuffer((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
@@ -182,28 +212,31 @@ export function StudioCanvas({
     setGl(renderer);
   }, []);
 
-  const applyScreenSettings = (mesh: THREE.Mesh) => {
-    setScreenCover(mesh, coverRef.current);
-    setUvRect(mesh, uvRectRef.current);
+  const applyScreenSettings = (meshes: THREE.Mesh[]) => {
+    if (meshes.length === 0) return;
+    setScreenCover(meshes, coverRef.current);
+    setUvRect(meshes, uvRectRef.current);
   };
 
-  const onScreenMesh = useCallback((mesh: THREE.Mesh) => {
-    screenRef.current = mesh;
+  const onScreenMeshes = useCallback((meshes: THREE.Mesh[]) => {
+    screenRef.current = meshes;
     if (!driverRef.current) {
-      driverRef.current = new ImageDriver(DEFAULT_WALLPAPER_URL);
+      const wallpaper = defaultWallpaper(device);
+      driverRef.current = makeDefaultWallpaperDriver(device);
+      setSource(wallpaper.label);
     }
-    driverRef.current.attach(mesh);
-    applyScreenSettings(mesh);
-  }, []);
+    driverRef.current.attach(meshes);
+    applyScreenSettings(meshes);
+  }, [device]);
 
   const replaceDriver = useCallback((driver: ScreenDriver, label: string) => {
-    const mesh = screenRef.current;
+    const meshes = screenRef.current;
     const prev = driverRef.current;
     prev?.detach();
     driverRef.current = driver;
-    if (mesh) {
-      driver.attach(mesh);
-      applyScreenSettings(mesh);
+    if (meshes.length > 0) {
+      driver.attach(meshes);
+      applyScreenSettings(meshes);
     }
     prev?.dispose();
     const capturingUsb = driver instanceof CaptureDriver;
@@ -220,7 +253,8 @@ export function StudioCanvas({
     try {
       const driver = await CaptureDriver.start(() => {
         if (!(driverRef.current instanceof CaptureDriver)) return;
-        replaceDriver(new ImageDriver(DEFAULT_WALLPAPER_URL), DEFAULT_WALLPAPER_LABEL);
+        const wallpaper = defaultWallpaper(device);
+        replaceDriver(makeDefaultWallpaperDriver(device), wallpaper.label);
       });
       replaceDriver(driver, "live capture");
     } catch (err) {
@@ -230,11 +264,11 @@ export function StudioCanvas({
     } finally {
       setCaptureBusy(false);
     }
-  }, [captureBusy, replaceDriver]);
+  }, [captureBusy, replaceDriver, device]);
 
   useEffect(() => {
-    const mesh = screenRef.current;
-    if (mesh) setScreenCover(mesh, cover);
+    const meshes = screenRef.current;
+    if (meshes.length > 0) setScreenCover(meshes, cover);
   }, [cover]);
 
   useEffect(() => {
@@ -292,11 +326,12 @@ export function StudioCanvas({
             preset={preset}
             onDrawingBuffer={onDrawingBuffer}
             poseStore={poseStore}
-            onScreenMesh={onScreenMesh}
+            device={device}
+            onScreenMeshes={onScreenMeshes}
             driverRef={driverRef}
             onGl={onGl}
             theme={theme}
-            cameraFramingScale={cameraFramingScale}
+            cameraFramingScale={cameraFramingScale * (device === "iphone-duo" ? 1.18 : 1)}
           />
         </Canvas>
       </div>
@@ -316,16 +351,20 @@ export function StudioCanvas({
         onCoverChange={setCover}
         onImageFile={(file) => replaceDriver(new ImageDriver(file), file.name)}
         onVideoFile={(file) => replaceDriver(new VideoDriver(file), file.name)}
-        onDefaultWallpaper={() => replaceDriver(new ImageDriver(DEFAULT_WALLPAPER_URL), DEFAULT_WALLPAPER_LABEL)}
+        onDefaultWallpaper={() => {
+          const wallpaper = defaultWallpaper(device);
+          replaceDriver(makeDefaultWallpaperDriver(device), wallpaper.label);
+        }}
         onRemoteScreen={() => {
           setScreenStatus("连接中…");
-          replaceDriver(new RemoteScreenDriver(roomId, setScreenStatus), "native screen");
+          replaceDriver(new RemoteScreenDriver(roomId, setScreenStatus, defaultWallpaper(device).inner), "native screen");
         }}
         onDemoCanvas={() => replaceDriver(new CanvasDriver(createDemoUi()), "demo canvas")}
         onRedTest={() => replaceDriver(new ColorDriver("#ff0000"), "red test")}
         onToggleCapture={() => {
           if (driverRef.current instanceof CaptureDriver) {
-            replaceDriver(new ImageDriver(DEFAULT_WALLPAPER_URL), DEFAULT_WALLPAPER_LABEL);
+            const wallpaper = defaultWallpaper(device);
+            replaceDriver(makeDefaultWallpaperDriver(device), wallpaper.label);
           } else {
             void startCapture();
           }
@@ -337,11 +376,18 @@ export function StudioCanvas({
         onUvRect={(rect) => {
           setUvRectUi(rect);
           uvRectRef.current = rect;
-          const mesh = screenRef.current;
-          if (mesh) setUvRect(mesh, rect);
+          const meshes = screenRef.current;
+          if (meshes.length > 0) setUvRect(meshes, rect);
         }}
       />
       <div className="preset-bar">
+        <span className="preset-bar__label">DEVICE</span>
+        <button type="button" aria-pressed={device === "iphone-17-pro-max"} onClick={() => onDeviceChange("iphone-17-pro-max")}>
+          17 Pro Max
+        </button>
+        <button type="button" aria-pressed={device === "iphone-duo"} onClick={() => onDeviceChange("iphone-duo")}>
+          Duo
+        </button>
         <span className="preset-bar__label">VIEW</span>
         {CAMERA_PRESETS.map((p) => (
           <button
@@ -353,6 +399,24 @@ export function StudioCanvas({
             {CAMERA_LABELS[p.name]}
           </button>
         ))}
+        {device === "iphone-duo" ? (
+          <label className="preset-bar__fold">
+            <span className="preset-bar__label">FOLD</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.001}
+              value={poseStore.fold}
+              aria-label="Open or fold iPhone Duo"
+              onChange={(e) => {
+                poseStore.fold = Number(e.target.value);
+                setFoldRev((n) => n + 1);
+              }}
+            />
+            <span className="preset-bar__fold-value">{Math.round(poseStore.fold * 180)}°</span>
+          </label>
+        ) : null}
       </div>
     </div>
   );

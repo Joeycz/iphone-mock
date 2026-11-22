@@ -9,6 +9,7 @@ import { deviceToThreeQuat } from "../pose/deviceToQuat";
 import { clone, Q_IDENTITY } from "../pose/quat";
 import { DEFAULT_SMOOTHER, type Smoother } from "../pose/smoother";
 import type { PoseMessage, QuatXYZW } from "../protocol/messages";
+import { PHONE_DUO } from "./phoneSpecs";
 
 export const LAMBDA_PRESETS = [10, 18, 32] as const;
 
@@ -39,6 +40,8 @@ export type PhonePoseStore = {
   delayBuffer: DelayBuffer;
   avDelayMs: number;
   liveCapture: boolean;
+  /** 0 closed, 1 open. Ignored by the 17 Pro Max hero. */
+  fold: number;
 };
 
 export type PhonePoseFlags = {
@@ -73,6 +76,7 @@ export function createPhonePoseStore(flags: PhonePoseFlags = {}): PhonePoseStore
     delayBuffer: createDelayBuffer(),
     avDelayMs: DEFAULT_AV_DELAY_MS,
     liveCapture: false,
+    fold: PHONE_DUO.defaultFold,
   };
 }
 

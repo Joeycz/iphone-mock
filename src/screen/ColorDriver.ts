@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { applyScreenTexture, writeContentAspect } from "../scene/ScreenMaterial";
+import { applyScreenTexture, writeContentAspect, type ScreenTarget } from "../scene/ScreenMaterial";
 import { PHONE_17_PRO_MAX } from "../scene/phoneSpecs";
 import type { ScreenDriver } from "./types";
 
@@ -19,11 +19,11 @@ export class ColorDriver implements ScreenDriver {
     this.canvas = canvas;
   }
 
-  attach(mesh: THREE.Mesh): void {
+  attach(target: ScreenTarget): void {
     const texture = this.texture ?? new THREE.CanvasTexture(this.canvas);
     this.texture = texture;
-    applyScreenTexture(mesh, texture);
-    writeContentAspect(mesh, this.canvas.width, this.canvas.height);
+    applyScreenTexture(target, texture);
+    writeContentAspect(target, this.canvas.width, this.canvas.height);
     texture.needsUpdate = true;
   }
 

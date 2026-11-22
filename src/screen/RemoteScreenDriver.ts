@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { applyScreenTexture, writeContentAspect } from "../scene/ScreenMaterial";
+import { applyScreenTexture, asScreenMeshes, writeContentAspect, type ScreenTarget } from "../scene/ScreenMaterial";
 import type { ScreenDriver } from "./types";
 
 type DecoderFrame = {
@@ -75,7 +75,8 @@ function isScreenMeta(value: unknown): value is ScreenMeta {
 export class RemoteScreenDriver implements ScreenDriver {
   private readonly roomId: string;
   private readonly onStatus?: (status: string) => void;
-  private mesh: THREE.Mesh | null = null;
+  private readonly placeholderUrl: string;
+  private meshes: THREE.Mesh[] = [];
   private socket: WebSocket | null = null;
   private decoder: VideoDecoderLike | null = null;
   private texture: THREE.CanvasTexture | null = null;
@@ -88,16 +89,17 @@ export class RemoteScreenDriver implements ScreenDriver {
   private waitingForKeyFrame = true;
   private decoderMeta: ScreenMeta | null = null;
 
-  constructor(roomId: string, onStatus?: (status: string) => void) {
+  constructor(roomId: string, onStatus?: (status: string) => void, placeholderUrl = WALLPAPER_URL) {
     this.roomId = roomId;
     this.onStatus = onStatus;
+    this.placeholderUrl = placeholderUrl;
   }
 
-  attach(mesh: THREE.Mesh): void {
+  attach(target: ScreenTarget): void {
     this.detach();
     this.texture?.dispose();
     this.texture = null;
-    this.mesh = mesh;
+    this.meshes = asScreenMeshes(target);
     this.remoteFrameReceived = false;
     this.waitingForKeyFrame = true;
     const generation = ++this.generation;
@@ -112,8 +114,8 @@ export class RemoteScreenDriver implements ScreenDriver {
     }
     const texture = new THREE.CanvasTexture(canvas);
     this.texture = texture;
-    applyScreenTexture(mesh, texture);
-    writeContentAspect(mesh, canvas.width, canvas.height);
+    applyScreenTexture(this.meshes, texture);
+    writeContentAspect(this.meshes, canvas.width, canvas.height);
     this.loadWallpaper(generation);
 
     const decoderCtor = (globalThis as typeof globalThis & { VideoDecoder?: VideoDecoderConstructor }).VideoDecoder;
@@ -154,7 +156,7 @@ export class RemoteScreenDriver implements ScreenDriver {
 
   detach(): void {
     this.generation += 1;
-    this.mesh = null;
+    this.meshes = [];
     this.socket?.close();
     this.socket = null;
     this.closeDecoder();
@@ -179,9 +181,9 @@ export class RemoteScreenDriver implements ScreenDriver {
       if (!ctx) return;
       ctx.drawImage(image, 0, 0, this.canvas.width, this.canvas.height);
       this.texture.needsUpdate = true;
-      if (this.mesh) writeContentAspect(this.mesh, this.canvas.width, this.canvas.height);
+      if (this.meshes.length > 0) writeContentAspect(this.meshes, this.canvas.width, this.canvas.height);
     };
-    image.src = WALLPAPER_URL;
+    image.src = this.placeholderUrl;
   }
 
   private handleText(raw: string): void {
@@ -264,9 +266,8 @@ export class RemoteScreenDriver implements ScreenDriver {
   }
 
   private renderFrame(frame: DecoderFrame): void {
-    const mesh = this.mesh;
     const currentCanvas = this.canvas;
-    if (!currentCanvas || !mesh) {
+    if (!currentCanvas || this.meshes.length === 0) {
       frame.close();
       return;
     }
@@ -288,16 +289,15 @@ export class RemoteScreenDriver implements ScreenDriver {
     ctx.drawImage(frame as unknown as CanvasImageSource, 0, 0, width, height);
     frame.close();
     texture.needsUpdate = true;
-    writeContentAspect(mesh, width, height);
+    writeContentAspect(this.meshes, width, height);
     this.reportStatus("LIVE");
   }
 
   /** WebGL storage is tied to texture dimensions; replace the texture instead of resizing its source canvas in place. */
   private ensureCanvasSize(width: number, height: number): void {
-    const mesh = this.mesh;
     const previousCanvas = this.canvas;
     const previousTexture = this.texture;
-    if (!mesh || !previousCanvas || !previousTexture) return;
+    if (this.meshes.length === 0 || !previousCanvas || !previousTexture) return;
     if (previousCanvas.width === width && previousCanvas.height === height) return;
 
     const canvas = document.createElement("canvas");
@@ -310,8 +310,8 @@ export class RemoteScreenDriver implements ScreenDriver {
     const texture = new THREE.CanvasTexture(canvas);
     this.canvas = canvas;
     this.texture = texture;
-    applyScreenTexture(mesh, texture);
-    writeContentAspect(mesh, width, height);
+    applyScreenTexture(this.meshes, texture);
+    writeContentAspect(this.meshes, width, height);
     previousTexture.dispose();
   }
 

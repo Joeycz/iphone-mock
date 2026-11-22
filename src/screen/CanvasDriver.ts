@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { applyScreenTexture, writeContentAspect } from "../scene/ScreenMaterial";
+import { applyScreenTexture, writeContentAspect, type ScreenTarget } from "../scene/ScreenMaterial";
 import type { DemoUi } from "./demoUi";
 import type { ScreenDriver } from "./types";
 
@@ -15,13 +15,13 @@ export class CanvasDriver implements ScreenDriver {
     this.ui = ui;
   }
 
-  attach(mesh: THREE.Mesh): void {
+  attach(target: ScreenTarget): void {
     this.attached = true;
     const texture = this.texture ?? new THREE.CanvasTexture(this.ui.canvas);
     this.texture = texture;
     this.ui.tick(performance.now());
-    applyScreenTexture(mesh, texture);
-    writeContentAspect(mesh, this.ui.canvas.width, this.ui.canvas.height);
+    applyScreenTexture(target, texture);
+    writeContentAspect(target, this.ui.canvas.width, this.ui.canvas.height);
     texture.needsUpdate = true;
     this.lastUpload = performance.now();
   }

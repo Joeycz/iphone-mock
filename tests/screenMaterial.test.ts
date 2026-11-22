@@ -105,6 +105,12 @@ describe("ScreenMaterial", () => {
     expect(mat.fragmentShader).toContain("vec2 mapped = (uv - 0.5) / scale + 0.5");
     expect(mat.fragmentShader).toContain("vec2 suv = mix(uUvRect.xy, uUvRect.zw, mapped)");
     expect(mat.fragmentShader).toContain("uDecodeVideo");
+    expect(mat.fragmentShader).toContain("uClip");
+    expect(mat.fragmentShader).toContain("uHandoff");
+    expect(mat.fragmentShader).toContain("uPlaneSize");
+    expect(mat.vertexShader).toContain("skinning_pars_vertex");
+    expect(mat.vertexShader).toContain("uBodyInverse");
+    expect(mat.uniforms.uClip.value).toBe(1);
     expect(mat.fragmentShader).toContain("sRGBTransferEOTF");
     expect(SCREEN_FRAG).toMatch(/if \(uCover > 0\.5\) \{[\s\S]*scale\.x = ca \/ screenAspect;[\s\S]*scale\.y = screenAspect \/ ca;/);
     expect(SCREEN_FRAG).toMatch(/\} else \{[\s\S]*scale\.y = screenAspect \/ ca;[\s\S]*scale\.x = ca \/ screenAspect;/);
@@ -198,7 +204,7 @@ describe("screen sources", () => {
     }
     const materialSrc = readFileSync(join(process.cwd(), "src/scene/ScreenMaterial.ts"), "utf8");
     expect(materialSrc).toMatch(/new THREE\.ShaderMaterial/);
-    expect(materialSrc).toMatch(/flipY = true/);
+    expect(materialSrc).toMatch(/flipY = !handoff/);
   });
 
   it("CaptureDriver uses getDisplayMedia 30fps, VideoTexture, and stops tracks on dispose", () => {

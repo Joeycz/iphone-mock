@@ -1,11 +1,17 @@
 import * as THREE from "three";
-import { applyScreenTexture, bindScreenPlaceholder, writeContentAspect } from "../scene/ScreenMaterial";
+import {
+  applyScreenTexture,
+  asScreenMeshes,
+  bindScreenPlaceholder,
+  writeContentAspect,
+  type ScreenTarget,
+} from "../scene/ScreenMaterial";
 import type { ScreenDriver } from "./types";
 
 export class VideoDriver implements ScreenDriver {
   private readonly url: string;
   private readonly video: HTMLVideoElement;
-  private mesh: THREE.Mesh | null = null;
+  private meshes: THREE.Mesh[] = [];
   private texture: THREE.Texture | null = null;
   private videoTexture: THREE.VideoTexture | null = null;
   private readonly onReady: () => void;
@@ -25,9 +31,9 @@ export class VideoDriver implements ScreenDriver {
     this.onError = () => this.ensureBound();
   }
 
-  attach(mesh: THREE.Mesh): void {
+  attach(target: ScreenTarget): void {
     this.detach();
-    this.mesh = mesh;
+    this.meshes = asScreenMeshes(target);
     this.video.addEventListener("loadeddata", this.onReady);
     this.video.addEventListener("error", this.onError);
     if (this.video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) this.bindVideoTexture();
@@ -39,7 +45,7 @@ export class VideoDriver implements ScreenDriver {
     this.video.removeEventListener("loadeddata", this.onReady);
     this.video.removeEventListener("error", this.onError);
     this.video.pause();
-    this.mesh = null;
+    this.meshes = [];
   }
 
   dispose(): void {
@@ -54,7 +60,7 @@ export class VideoDriver implements ScreenDriver {
   }
 
   private ensureBound(): void {
-    const mesh = this.mesh;
+    const mesh = this.meshes[0];
     if (!mesh) return;
     const mat = mesh.material as THREE.ShaderMaterial;
     if (mat.uniforms.uMap.value === this.texture && this.texture) return;
@@ -62,22 +68,20 @@ export class VideoDriver implements ScreenDriver {
   }
 
   private bindPlaceholder(): void {
-    const mesh = this.mesh;
-    if (!mesh) return;
+    if (this.meshes.length === 0) return;
     const prev = this.texture;
-    this.texture = bindScreenPlaceholder(mesh);
+    this.texture = bindScreenPlaceholder(this.meshes);
     if (prev && prev !== this.texture && prev !== this.videoTexture) prev.dispose();
   }
 
   private bindVideoTexture(): void {
-    const mesh = this.mesh;
-    if (!mesh) return;
+    if (this.meshes.length === 0) return;
     const texture = this.videoTexture ?? new THREE.VideoTexture(this.video);
     this.videoTexture = texture;
     const prev = this.texture;
     this.texture = texture;
-    applyScreenTexture(mesh, texture);
-    writeContentAspect(mesh, this.video.videoWidth, this.video.videoHeight);
+    applyScreenTexture(this.meshes, texture);
+    writeContentAspect(this.meshes, this.video.videoWidth, this.video.videoHeight);
     if (prev && prev !== texture) prev.dispose();
   }
 }

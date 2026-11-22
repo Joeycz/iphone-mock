@@ -4,6 +4,7 @@ import { connectStudioSocket, type StudioConnection } from "../net/studioSocket"
 import type { RelativeMode } from "../pose/calibrate";
 import { DEFAULT_AV_DELAY_MS } from "../pose/delayBuffer";
 import { createPhonePoseStore, ingestPose } from "../scene/phonePoseStore";
+import { parseHeroDevice, type HeroDevice } from "../scene/phoneSpecs";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { useTheme } from "../theme/theme";
 import { StudioCanvas } from "./StudioCanvas";
@@ -62,8 +63,20 @@ export function StudioApp() {
   const [studioConnected, setStudioConnected] = useState(false);
   const [phoneConnected, setPhoneConnected] = useState(false);
   const [hud, setHud] = useState<PoseHud>(EMPTY_HUD);
+  const [device, setDevice] = useState<HeroDevice>(() =>
+    typeof window === "undefined" ? "iphone-17-pro-max" : parseHeroDevice(new URLSearchParams(window.location.search).get("device")),
+  );
   const flags = useMemo(() => readStudioFlags(), []);
   const poseStore = useMemo(() => createPhonePoseStore(flags), [flags]);
+
+  const onDeviceChange = (next: HeroDevice) => {
+    setDevice(next);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (next === "iphone-duo") url.searchParams.set("device", "duo");
+    else url.searchParams.delete("device");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  };
 
   const poseRef = useRef({
     alpha: 0,
@@ -194,6 +207,8 @@ export function StudioApp() {
         poseStore={poseStore}
         phoneConnected={phoneConnected}
         poseHz={hud.poseHz}
+        device={device}
+        onDeviceChange={onDeviceChange}
       />
       <div className="studio-ui">
         <header className="studio-header">
@@ -202,7 +217,13 @@ export function StudioApp() {
             <div>
               <div className="eyebrow">LOCAL DEVICE STUDIO</div>
               <h1>iphone-mock</h1>
-              <div className="brand-lockup__model">iPhone 17 Pro Max <span>· Cosmic Orange</span></div>
+              <div className="brand-lockup__model">
+                {device === "iphone-duo" ? (
+                  <>iPhone Duo <span>· Foldable</span></>
+                ) : (
+                  <>iPhone 17 Pro Max <span>· Cosmic Orange</span></>
+                )}
+              </div>
             </div>
           </div>
           <div className="studio-header__mode">

@@ -10,7 +10,8 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "preview": "node scripts/certs.mjs && vite preview --host",
-    "serve": "node scripts/certs.mjs && node scripts/serve.mjs"
+    "serve": "node scripts/certs.mjs && node scripts/serve.mjs",
+    "vendor:duo": "node scripts/vendor-iphone-duo.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.0.0",

@@ -16,5 +16,32 @@ export const PHONE_17_PRO_MAX = {
   islandZ: 4.575e-3,
 } as const;
 
+/**
+ * iPhone Duo L-size viewer glTF. Bind pose is open, inner display in XZ facing +Y.
+ * Scale 0.01 maps the 15.78×11.04 model-unit inner panel to a 7.6" diagonal.
+ */
+export const PHONE_DUO = {
+  modelScale: 0.01,
+  /** Bind +Y (screen up) → studio +Z (toward the camera). */
+  rootRotationX: Math.PI / 2,
+  innerW: 157.845e-3,
+  innerH: 110.359e-3,
+  coverW: 77.324e-3,
+  coverH: 111.828e-3,
+  screenRadius: 8e-3,
+  defaultFold: 1 / 3,
+  /** Bind-space inner display plane (XZ, facing +Y) used for fold wallpaper handoff. */
+  bindPlaneY: 0.2492995,
+  bindPlaneW: 15.784506,
+  bindPlaneH: 11.03588,
+} as const;
+
+export const HERO_DEVICES = ["iphone-17-pro-max", "iphone-duo"] as const;
+export type HeroDevice = (typeof HERO_DEVICES)[number];
+
+export function parseHeroDevice(value: string | null | undefined): HeroDevice {
+  return value === "duo" || value === "iphone-duo" ? "iphone-duo" : "iphone-17-pro-max";
+}
+
 /** Backwards-compatible export for callers that used the original size token. */
 export const PHONE_61 = PHONE_17_PRO_MAX;
